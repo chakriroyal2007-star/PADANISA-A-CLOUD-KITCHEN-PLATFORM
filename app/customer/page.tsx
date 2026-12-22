@@ -132,6 +132,7 @@ export default function CustomerPortalPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [dietFilter, setDietFilter] = useState<"ALL" | "VEG" | "EGG" | "NON_VEG">("ALL");
   const [onlyAvailableNow, setOnlyAvailableNow] = useState(false);
+  const [onlyHealthy, setOnlyHealthy] = useState(false);
 
   // Dish customization modal
   const [customizingItem, setCustomizingItem] = useState<EnrichedMenuItem | null>(null);
@@ -200,8 +201,12 @@ export default function CustomerPortalPage() {
   }, [trackingOrder]);
 
   const filteredItems = useMemo(() => {
+    const healthyCatIds = new Set(
+      categories.filter((c) => c.isHealthyCollection).map((c) => c.id)
+    );
     return items.filter((item) => {
       if (selectedCategory !== "ALL" && item.categoryId !== selectedCategory) return false;
+      if (onlyHealthy && !healthyCatIds.has(item.categoryId)) return false;
       if (dietFilter !== "ALL" && item.dietaryType !== dietFilter) return false;
       if (onlyAvailableNow && !item.isOrderableNow) return false;
       if (searchQuery.trim()) {
@@ -216,7 +221,7 @@ export default function CustomerPortalPage() {
       }
       return true;
     });
-  }, [items, selectedCategory, dietFilter, onlyAvailableNow, searchQuery]);
+  }, [items, categories, selectedCategory, onlyHealthy, dietFilter, onlyAvailableNow, searchQuery]);
 
   const updateCartQty = async (
     menuItemId: string,
@@ -453,6 +458,17 @@ export default function CustomerPortalPage() {
                     {d === "ALL" ? "All" : d.replace("_", "-")}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setOnlyHealthy((v) => !v)}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                    onlyHealthy
+                      ? "border-[#D4AF68] bg-[#102D23] text-[#D4AF68]"
+                      : "border-border bg-card text-muted-foreground"
+                  }`}
+                >
+                  Healthy Bowls & Salads
+                </button>
                 <button
                   type="button"
                   onClick={() => setOnlyAvailableNow((v) => !v)}

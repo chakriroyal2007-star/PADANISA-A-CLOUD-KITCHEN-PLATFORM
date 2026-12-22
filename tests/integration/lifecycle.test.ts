@@ -195,20 +195,19 @@ describe("End-to-End Business Lifecycle & Integrity", () => {
     expect(finalStore.settlements[0].netCashRemittedPaise).toBe(19000); // ₹230 (220+10 pkg) - ₹40 rider = ₹190
   });
 
-  it("keeps Balamu, Phalam, Ojas, Madhuram unpublished by default and enforces PRE_LAUNCH / FSSAI gate", () => {
+  it("publishes Balamu, Phalam, Ojas, Madhuram for customer browsing and enforces PRE_LAUNCH / FSSAI gate", () => {
     const store = readStore();
-    const draftSlugs = ["padanisa-balamu", "padanisa-phalam", "padanisa-ojas", "padanisa-madhuram"];
-    for (const slug of draftSlugs) {
+    const collectionSlugs = ["padanisa-balamu", "padanisa-phalam", "padanisa-ojas", "padanisa-madhuram"];
+    for (const slug of collectionSlugs) {
       const cat = store.categories.find((c) => c.slug === slug);
-      expect(cat?.isPublished).toBe(false);
+      expect(cat?.isPublished).toBe(true);
     }
 
-    // Finalize price & portion and publish Balamu
+    // Finalize price & portion and verify FSSAI / PRE_LAUNCH gate
     const updated = mutateStore((s) => {
       const item = s.menuItems.find((m) => m.id === "chicken-power-bowl")!;
       item.pricePaise = 24000;
       item.portionSize = "450g Bowl";
-      item.isPublished = true;
       item.isDraftProposal = false;
 
       // Ensure FSSAI gate starts pending

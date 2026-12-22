@@ -43,10 +43,10 @@ INSERT INTO categories (id, slug, name_en, name_te, is_healthy_collection, is_pu
 ('c1111111-1111-1111-1111-111111111102', 'vindu-lunch', 'Vindu Lunch', 'విందు భోజనం', FALSE, TRUE, 2),
 ('c1111111-1111-1111-1111-111111111103', 'chiruthindi-snacks', 'Evening Snacks & Juices', 'చిరుతిండి & జ్యూసులు', FALSE, TRUE, 3),
 ('c1111111-1111-1111-1111-111111111104', 'ratri-vindu-dinner', 'Dinner Specials', 'రాత్రి విందు', FALSE, TRUE, 4),
-('c1111111-1111-1111-1111-111111111105', 'padanisa-balamu', 'PADANISA BALAMU (Protein Bowls)', 'పదనిస బలం (ప్రోటీన్ బౌల్స్)', TRUE, FALSE, 5),
-('c1111111-1111-1111-1111-111111111106', 'padanisa-phalam', 'PADANISA PHALAM (Fruit Bowls)', 'పదనిస ఫలం (ఫ్రూట్ బౌల్స్)', TRUE, FALSE, 6),
-('c1111111-1111-1111-1111-111111111107', 'padanisa-ojas', 'PADANISA OJAS (Salads)', 'పదనిస ఓజస్ (సలాడ్లు)', TRUE, FALSE, 7),
-('c1111111-1111-1111-1111-111111111108', 'padanisa-madhuram', 'PADANISA MADHURAM (Sweets)', 'పదనిస మధురం (మిఠాయిలు)', FALSE, FALSE, 8)
+('c1111111-1111-1111-1111-111111111105', 'padanisa-balamu', 'PADANISA BALAMU (Protein Bowls)', 'పదనిస బలం (ప్రోటీన్ బౌల్స్)', TRUE, TRUE, 5),
+('c1111111-1111-1111-1111-111111111106', 'padanisa-phalam', 'PADANISA PHALAM (Fruit Bowls)', 'పదనిస ఫలం (ఫ్రూట్ బౌల్స్)', TRUE, TRUE, 6),
+('c1111111-1111-1111-1111-111111111107', 'padanisa-ojas', 'PADANISA OJAS (Salads)', 'పదనిస ఓజస్ (సలాడ్లు)', TRUE, TRUE, 7),
+('c1111111-1111-1111-1111-111111111108', 'padanisa-madhuram', 'PADANISA MADHURAM (Sweets)', 'పదనిస మధురం (మిఠాయిలు)', FALSE, TRUE, 8)
 ON CONFLICT (slug) DO NOTHING;
 
 -- 5. Delivery Zones

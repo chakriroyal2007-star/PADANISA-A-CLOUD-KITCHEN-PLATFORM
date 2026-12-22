@@ -92,7 +92,7 @@ export const SEED_CATEGORIES: Category[] = [
     nameEn: "PADANISA BALAMU (Protein Bowls)",
     nameTe: "పదనిస బలం",
     isHealthyCollection: true,
-    isPublished: false,
+    isPublished: true,
     displayOrder: 5,
   },
   {
@@ -101,7 +101,7 @@ export const SEED_CATEGORIES: Category[] = [
     nameEn: "PADANISA PHALAM (Fruit Bowls)",
     nameTe: "పదనిస ఫలం",
     isHealthyCollection: true,
-    isPublished: false,
+    isPublished: true,
     displayOrder: 6,
   },
   {
@@ -110,7 +110,7 @@ export const SEED_CATEGORIES: Category[] = [
     nameEn: "PADANISA OJAS (Salads)",
     nameTe: "పదనిస ఓజస్",
     isHealthyCollection: true,
-    isPublished: false,
+    isPublished: true,
     displayOrder: 7,
   },
   {
@@ -119,7 +119,7 @@ export const SEED_CATEGORIES: Category[] = [
     nameEn: "PADANISA MADHURAM (Sweets)",
     nameTe: "పదనిస మధురం",
     isHealthyCollection: false,
-    isPublished: false,
+    isPublished: true,
     displayOrder: 8,
   },
 ];
@@ -415,25 +415,102 @@ export const SEED_MENU_ITEMS: MenuItem[] = [
     displayOrder: 50,
   }),
 
-  // E–H. Proposed Draft Collections (Unpublished until founder approval)
-  item("chicken-power-bowl", "cat-balamu", "Chicken Power Bowl", "చికెన్ పవర్ బౌల్", "Proposed high-protein grilled chicken & millet bowl (Draft pending founder approval).", 21000, "NON_VEG", ["VINDU", "RATRI_VINDU"], {
-    isPublished: false,
+  // E. PADANISA BALAMU | Protein Bowls
+  item("chicken-power-bowl", "cat-balamu", "Chicken Power Bowl", "చికెన్ పవర్ బౌల్", "High-protein grilled chicken, foxtail millet & roasted veggies bowl.", 21000, "NON_VEG", ["VINDU", "RATRI_VINDU"], {
+    subcategory: "Protein Bowls",
+    isPublished: true,
     isDraftProposal: true,
     displayOrder: 60,
   }),
-  item("seasonal-fruit-bowl", "cat-phalam", "Seasonal Fruit Bowl", "సీజనల్ ఫ్రూట్ బౌల్", "Proposed fresh cut seasonal fruits (Draft pending founder approval).", 12000, "VEG", ["UDAYAM", "CHIRUTHINDI"], {
-    isPublished: false,
+  item("egg-protein-bowl", "cat-balamu", "Egg Protein Bowl", "ఎగ్ ప్రోటీన్ బౌల్", "Boiled & spiced farm eggs with sprouts, millet & mint chutney.", 16000, "EGG", ["UDAYAM", "VINDU", "RATRI_VINDU"], {
+    subcategory: "Protein Bowls",
+    allergens: ["Egg"],
+    isPublished: true,
     isDraftProposal: true,
     displayOrder: 61,
   }),
-  item("classic-veg-salad", "cat-ojas", "Classic Wellness Salad", "వెల్‌నెస్ సలాడ్", "Proposed fresh farm greens & sprouts salad (Draft pending founder approval).", 13000, "VEG", ["VINDU", "RATRI_VINDU"], {
-    isPublished: false,
+  item("paneer-power-bowl", "cat-balamu", "Paneer Power Bowl", "పనీర్ పవర్ బౌల్", "Char-grilled paneer cubes with quinoa/millet and sautéed greens.", 19500, "VEG", ["VINDU", "RATRI_VINDU"], {
+    subcategory: "Protein Bowls",
+    allergens: ["Dairy"],
+    isPublished: true,
     isDraftProposal: true,
     displayOrder: 62,
   }),
-  item("bobbatlu-sweet", "cat-madhuram", "Nethi Bobbatlu (2 Pcs)", "నెయ్యి బొబ్బట్లు", "Proposed traditional sweet flatbread (Draft pending founder approval).", 9000, "VEG", ["VINDU", "CHIRUTHINDI"], {
-    isPublished: false,
+  item("sprouts-protein-bowl", "cat-balamu", "Sprouts Protein Bowl", "మొలకల ప్రోటీన్ బౌల్", "Steamed moong & chana sprouts tossed with lemon, pepper & veggies.", 13500, "VEG", ["UDAYAM", "CHIRUTHINDI", "VINDU"], {
+    subcategory: "Protein Bowls",
+    isPublished: true,
     isDraftProposal: true,
     displayOrder: 63,
+  }),
+
+  // F. PADANISA PHALAM | Fruit Bowls
+  item("seasonal-fruit-bowl", "cat-phalam", "Seasonal Fruit Bowl", "సీజనల్ ఫ్రూట్ బౌల్", "Freshly cut seasonal fruits with zero added sugar.", 12000, "VEG", ["UDAYAM", "CHIRUTHINDI", "VINDU"], {
+    subcategory: "Fruit Bowls",
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 64,
+  }),
+  item("tropical-fruit-bowl", "cat-phalam", "Tropical Fruit Bowl", "ట్రాపికల్ ఫ్రూట్ బౌల్", "Mango, pineapple, papaya & pomegranate medley.", 14000, "VEG", ["UDAYAM", "CHIRUTHINDI"], {
+    subcategory: "Fruit Bowls",
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 65,
+  }),
+  item("fruit-dryfruit-bowl", "cat-phalam", "Fruit & Dry Fruit Bowl", "ఫ్రూట్ & డ్రై ఫ్రూట్ బౌల్", "Seasonal fresh fruits topped with almonds, cashews & raisins.", 17500, "VEG", ["UDAYAM", "CHIRUTHINDI"], {
+    subcategory: "Fruit Bowls",
+    allergens: ["Tree Nuts"],
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 66,
+  }),
+
+  // G. PADANISA OJAS | Salads
+  item("classic-veg-salad", "cat-ojas", "Classic Vegetable Salad", "వెల్‌నెస్ వెజ్ సలాడ్", "Crisp cucumber, carrots, bell peppers & greens with lemon-pepper dressing.", 13000, "VEG", ["VINDU", "RATRI_VINDU"], {
+    subcategory: "Wellness Salads",
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 67,
+  }),
+  item("sprouts-salad", "cat-ojas", "Sprouts Salad", "మొలకల సలాడ్", "Fresh crunchy sprouts, pomegranate & herbs.", 13500, "VEG", ["UDAYAM", "VINDU", "CHIRUTHINDI"], {
+    subcategory: "Wellness Salads",
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 68,
+  }),
+  item("chicken-salad", "cat-ojas", "Herb Chicken Salad", "చికెన్ సలాడ్", "Tender herb-grilled chicken over fresh garden greens.", 19500, "NON_VEG", ["VINDU", "RATRI_VINDU"], {
+    subcategory: "Wellness Salads",
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 69,
+  }),
+
+  // H. PADANISA MADHURAM | Traditional Sweets
+  item("bobbatlu-sweet", "cat-madhuram", "Nethi Bobbatlu (2 Pcs)", "నెయ్యి బొబ్బట్లు", "Traditional festive chana dal & jaggery stuffed flatbread brushed with ghee.", 9000, "VEG", ["VINDU", "CHIRUTHINDI", "RATRI_VINDU"], {
+    subcategory: "Traditional Sweets",
+    allergens: ["Gluten", "Dairy"],
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 70,
+  }),
+  item("pootharekulu", "cat-madhuram", "Atreyapuram Pootharekulu (2 Pcs)", "పూతరేకులు", "Paper-thin rice starch wafers layered with jaggery & pure ghee.", 11000, "VEG", ["VINDU", "CHIRUTHINDI"], {
+    subcategory: "Traditional Sweets",
+    allergens: ["Dairy"],
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 71,
+  }),
+  item("sunnundalu", "cat-madhuram", "Minapa Sunnundalu (4 Pcs)", "మినప సున్నుండలు", "Roasted urad dal & jaggery laddus rich in traditional warmth.", 12000, "VEG", ["UDAYAM", "CHIRUTHINDI"], {
+    subcategory: "Traditional Sweets",
+    allergens: ["Dairy"],
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 72,
+  }),
+  item("payasam", "cat-madhuram", "Semiya Bellam Payasam", "పాయసం", "Warm vermicelli & jaggery pudding garnished with ghee-roasted cashews.", 9500, "VEG", ["VINDU", "RATRI_VINDU"], {
+    subcategory: "Traditional Sweets",
+    allergens: ["Dairy", "Tree Nuts"],
+    isPublished: true,
+    isDraftProposal: true,
+    displayOrder: 73,
   }),
 ];
