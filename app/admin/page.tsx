@@ -13,6 +13,7 @@ import { Download, ShieldCheck, Truck, Users, Wallet, Settings } from "lucide-re
 import { PadanisaHeader } from "@/components/brand/PadanisaHeader";
 import { formatPaise } from "@/lib/utils/cn";
 import type {
+  Category,
   ComplianceSettings,
   Expense,
   Ingredient,
@@ -46,6 +47,7 @@ interface AdminOverviewData {
   riders: Rider[];
   ingredients: Ingredient[];
   expenses: Expense[];
+  categories: Category[];
   menuItems: MenuItem[];
   platformSettings: PlatformSettings;
   complianceSettings: ComplianceSettings;
@@ -56,9 +58,14 @@ interface AdminOverviewData {
 export default function AdminPortalPage() {
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [tab, setTab] = useState<
-    "overview" | "orders" | "settlements" | "inventory" | "staff" | "settings"
+    "overview" | "approvals" | "orders" | "settlements" | "inventory" | "staff" | "settings"
   >("overview");
   const [error, setError] = useState<string | null>(null);
+  const [menuDraftEdits, setMenuDraftEdits] = useState<
+    Record<string, { priceRupees: string; portionSize: string }>
+  >({});
+  const [fssaiStatusInput, setFssaiStatusInput] = useState<ComplianceSettings["fssaiStatus"]>("PENDING_REGISTRATION");
+  const [fssaiLicenseInput, setFssaiLicenseInput] = useState("");
 
   // Staff provisioning form
   const [staffEmail, setStaffEmail] = useState("");
@@ -73,7 +80,10 @@ export default function AdminPortalPage() {
   const loadData = useCallback(async () => {
     const res = await fetch("/api/admin/overview");
     if (res.ok) {
-      setData(await res.json());
+      const json: AdminOverviewData = await res.json();
+      setData(json);
+      setFssaiStatusInput(json.complianceSettings.fssaiStatus);
+      setFssaiLicenseInput(json.complianceSettings.fssaiLicenseNumber || "");
     }
   }, []);
 
@@ -163,6 +173,7 @@ export default function AdminPortalPage() {
           {(
             [
               ["overview", "Analytics Overview"],
+              ["approvals", "Founder Approvals"],
               ["orders", "Orders & Dispatch"],
               ["settlements", "COD & Settlements"],
               ["inventory", "Inventory & Expenses"],
@@ -241,6 +252,226 @@ export default function AdminPortalPage() {
                   </ResponsiveContainer>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {tab === "approvals" && (
+          <div className="space-y-6">
+            {/* 1. Launch Mode & FSSAI Gate */}
+            <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-editorial text-xl font-bold">
+                    Launch Mode & FSSAI Compliance Gate
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Keep PRE_LAUNCH active until FSSAI registration and local commercial approvals are confirmed.
+                  </p>
+                </div>
+                <span className="rounded-full bg-[#102D23] px-3 py-1 text-xs font-bold text-[#D4AF68]">
+                  Current Mode: {data.platformSettings.mode}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
+                <div>
+                  <label className="font-semibold text-muted-foreground">FSSAI Status</label>
+                  <select
+                    value={fssaiStatusInput}
+                    onChange={(e) =>
+                      setFssaiStatusInput(
+                        e.target.value as ComplianceSettings["fssaiStatus"]
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2"
+                  >
+                    <option value="PENDING_REGISTRATION">PENDING_REGISTRATION</option>
+                    <option value="EXEMPT_CHECK_PENDING">EXEMPT_CHECK_PENDING</option>
+                    <option value="REGISTERED">REGISTERED</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-muted-foreground">
+                    FSSAI License Number
+                  </label>
+                  <input
+                    value={fssaiLicenseInput}
+                    onChange={(e) => setFssaiLicenseInput(e.target.value)}
+                    placeholder="Enter 14-digit FSSAI number when issued"
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendAdminAction({
+                        action: "update_compliance",
+                        fssaiStatus: fssaiStatusInput,
+                        fssaiLicenseNumber: fssaiLicenseInput,
+                      })
+                    }
+                    className="w-full rounded-xl bg-[#102D23] py-2 font-bold text-[#D4AF68]"
+                  >
+                    Save Compliance Details
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
+                {(["PRE_LAUNCH", "DEVELOPMENT", "COMMERCIAL"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => sendAdminAction({ action: "update_settings", mode: m })}
+                    className={`rounded-xl px-4 py-2 text-xs font-bold ${
+                      data.platformSettings.mode === m
+                        ? "bg-[#102D23] text-[#D4AF68]"
+                        : "border border-border"
+                    }`}
+                  >
+                    Set {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. Draft Collections (Balamu, Phalam, Ojas, Madhuram) */}
+            <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
+              <div>
+                <h2 className="font-editorial text-xl font-bold">
+                  Collection Publishing Approvals
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Proposed collections (Balamu, Phalam, Ojas, Madhuram) remain unpublished until you approve them.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {data.categories.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="flex flex-col justify-between rounded-xl border border-border p-4 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold">{cat.nameEn}</p>
+                      <p className="font-telugu text-muted-foreground">{cat.nameTe}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sendAdminAction({
+                          action: "toggle_category_publish",
+                          categoryId: cat.id,
+                          isPublished: !cat.isPublished,
+                        })
+                      }
+                      className={`mt-3 rounded-lg py-1.5 font-bold ${
+                        cat.isPublished
+                          ? "bg-emerald-600 text-white"
+                          : "bg-muted text-foreground"
+                      }`}
+                    >
+                      {cat.isPublished ? "Published (Tap to Unpublish)" : "Unpublished Draft"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. Finalize Menu Prices & Portions */}
+            <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
+              <div>
+                <h2 className="font-editorial text-xl font-bold">
+                  Finalize Menu Prices & Portions
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Review and finalize selling prices (₹), portion sizes, and individual dish publish status.
+                </p>
+              </div>
+              <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                {data.menuItems.map((item) => {
+                  const edit = menuDraftEdits[item.id] ?? {
+                    priceRupees: String(Math.round(item.pricePaise / 100)),
+                    portionSize: item.portionSize,
+                  };
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-xs"
+                    >
+                      <div className="min-w-[180px] flex-1">
+                        <p className="font-bold">
+                          {item.nameEn}{" "}
+                          {item.isDraftProposal && (
+                            <span className="ml-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-300">
+                              DRAFT
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-muted-foreground">{item.nameTe}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="number"
+                          value={edit.priceRupees}
+                          onChange={(e) =>
+                            setMenuDraftEdits((prev) => ({
+                              ...prev,
+                              [item.id]: { ...edit, priceRupees: e.target.value },
+                            }))
+                          }
+                          aria-label={`Price for ${item.nameEn}`}
+                          className="w-20 rounded-lg border border-border bg-background px-2 py-1"
+                        />
+                        <input
+                          type="text"
+                          value={edit.portionSize}
+                          onChange={(e) =>
+                            setMenuDraftEdits((prev) => ({
+                              ...prev,
+                              [item.id]: { ...edit, portionSize: e.target.value },
+                            }))
+                          }
+                          aria-label={`Portion for ${item.nameEn}`}
+                          className="w-28 rounded-lg border border-border bg-background px-2 py-1"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendAdminAction({
+                              action: "update_menu_item",
+                              menuItemId: item.id,
+                              pricePaise: Math.round(Number(edit.priceRupees) * 100),
+                              portionSize: edit.portionSize,
+                            })
+                          }
+                          className="rounded-lg bg-[#102D23] px-3 py-1.5 font-bold text-[#D4AF68]"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendAdminAction({
+                              action: "publish_menu_item",
+                              menuItemId: item.id,
+                              isPublished: !item.isPublished,
+                            })
+                          }
+                          className={`rounded-lg px-3 py-1.5 font-bold ${
+                            item.isPublished
+                              ? "bg-emerald-600/15 text-emerald-700 dark:text-emerald-300"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {item.isPublished ? "Published" : "Draft"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}

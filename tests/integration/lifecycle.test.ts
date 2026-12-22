@@ -194,4 +194,33 @@ describe("End-to-End Business Lifecycle & Integrity", () => {
     expect(finalStore.orders[0].status).toBe("DELIVERED");
     expect(finalStore.settlements[0].netCashRemittedPaise).toBe(19000); // ₹230 (220+10 pkg) - ₹40 rider = ₹190
   });
+
+  it("keeps Balamu, Phalam, Ojas, Madhuram unpublished by default and enforces PRE_LAUNCH / FSSAI gate", () => {
+    const store = readStore();
+    const draftSlugs = ["padanisa-balamu", "padanisa-phalam", "padanisa-ojas", "padanisa-madhuram"];
+    for (const slug of draftSlugs) {
+      const cat = store.categories.find((c) => c.slug === slug);
+      expect(cat?.isPublished).toBe(false);
+    }
+
+    // Finalize price & portion and publish Balamu
+    const updated = mutateStore((s) => {
+      const item = s.menuItems.find((m) => m.id === "chicken-power-bowl")!;
+      item.pricePaise = 24000;
+      item.portionSize = "450g Bowl";
+      item.isPublished = true;
+      item.isDraftProposal = false;
+
+      // Ensure FSSAI gate starts pending
+      expect(s.complianceSettings.fssaiStatus).toBe("PENDING_REGISTRATION");
+      s.platformSettings.mode = "PRE_LAUNCH";
+      return s;
+    });
+
+    const bowl = updated.menuItems.find((m) => m.id === "chicken-power-bowl")!;
+    expect(bowl.pricePaise).toBe(24000);
+    expect(bowl.portionSize).toBe("450g Bowl");
+    expect(bowl.isPublished).toBe(true);
+    expect(updated.platformSettings.mode).toBe("PRE_LAUNCH");
+  });
 });

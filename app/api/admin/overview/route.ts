@@ -24,6 +24,8 @@ const AdminActionSchema = z.object({
     "update_settings",
     "update_compliance",
     "publish_menu_item",
+    "update_menu_item",
+    "toggle_category_publish",
   ]),
   orderId: z.string().optional(),
   riderId: z.string().optional(),
@@ -43,7 +45,11 @@ const AdminActionSchema = z.object({
   standardDeliveryFeePaise: z.number().int().min(0).optional(),
   fssaiStatus: z.enum(["PENDING_REGISTRATION", "REGISTERED", "EXEMPT_CHECK_PENDING"]).optional(),
   fssaiLicenseNumber: z.string().optional(),
+  supportPhone: z.string().optional(),
   menuItemId: z.string().optional(),
+  categoryId: z.string().optional(),
+  pricePaise: z.number().int().min(0).optional(),
+  portionSize: z.string().min(1).optional(),
   isPublished: z.boolean().optional(),
 });
 
@@ -122,6 +128,7 @@ export async function GET() {
     settlements: store.settlements,
     ingredients: store.ingredients,
     expenses: store.expenses,
+    categories: store.categories,
     menuItems: store.menuItems,
     platformSettings: store.platformSettings,
     complianceSettings: store.complianceSettings,
@@ -345,6 +352,20 @@ export async function POST(req: NextRequest) {
     }
 
     if (data.action === "update_settings") {
+      if (data.mode === "COMMERCIAL") {
+        if (
+          s.complianceSettings.fssaiStatus !== "REGISTERED" ||
+          !s.complianceSettings.fssaiLicenseNumber?.trim()
+        ) {
+          return {
+            status: 409,
+            body: {
+              error:
+                "Cannot activate COMMERCIAL mode until FSSAI status is REGISTERED and a valid license number is saved.",
+            },
+          };
+        }
+      }
       if (data.mode) s.platformSettings.mode = data.mode;
       if (data.freeDeliveryThresholdPaise !== undefined) {
         s.platformSettings.freeDeliveryThresholdPaise = data.freeDeliveryThresholdPaise;
@@ -365,8 +386,18 @@ export async function POST(req: NextRequest) {
     if (data.action === "update_compliance") {
       if (data.fssaiStatus) s.complianceSettings.fssaiStatus = data.fssaiStatus;
       if (data.fssaiLicenseNumber !== undefined) {
-        s.complianceSettings.fssaiLicenseNumber = data.fssaiLicenseNumber;
+        s.complianceSettings.fssaiLicenseNumber = data.fssaiLicenseNumber.trim();
       }
+      if (data.supportPhone !== undefined) {
+        s.complianceSettings.supportPhone = data.supportPhone.trim();
+      }
+      addAuditLog(s, {
+        actorId: auth.user.id,
+        actorRole: "admin",
+        action: "COMPLIANCE_UPDATED",
+        entityType: "compliance_settings",
+        details: { fssaiStatus: s.complianceSettings.fssaiStatus },
+      });
       return { status: 200, body: { ok: true, complianceSettings: s.complianceSettings } };
     }
 
@@ -376,6 +407,52 @@ export async function POST(req: NextRequest) {
       item.isPublished = data.isPublished ?? !item.isPublished;
       item.isDraftProposal = !item.isPublished;
       return { status: 200, body: { ok: true, menuItem: item } };
+    }
+
+    if (data.action === "update_menu_item") {
+      const item = s.menuItems.find((m) => m.id === data.menuItemId);
+      if (!item) return { status: 404, body: { error: "Menu item not found." } };
+      if (data.pricePaise !== undefined) item.pricePaise = data.pricePaise;
+      if (data.portionSize !== undefined) item.portionSize = data.portionSize.trim();
+      if (data.isPublished !== undefined) {
+        item.isPublished = data.isPublished;
+        item.isDraftProposal = !data.isPublished;
+      }
+      addAuditLog(s, {
+        actorId: auth.user.id,
+        actorRole: "admin",
+        action: "MENU_ITEM_FINALIZED",
+        entityType: "menu_item",
+        entityId: item.id,
+        details: {
+          pricePaise: item.pricePaise,
+          portionSize: item.portionSize,
+          isPublished: item.isPublished,
+        },
+      });
+      return { status: 200, body: { ok: true, menuItem: item } };
+    }
+
+    if (data.action === "toggle_category_publish") {
+      const cat = s.categories.find((c) => c.id === data.categoryId);
+      if (!cat) return { status: 404, body: { error: "Category not found." } };
+      const nextPub = data.isPublished ?? !cat.isPublished;
+      cat.isPublished = nextPub;
+      s.menuItems
+        .filter((m) => m.categoryId === cat.id)
+        .forEach((m) => {
+          m.isPublished = nextPub;
+          m.isDraftProposal = !nextPub;
+        });
+      addAuditLog(s, {
+        actorId: auth.user.id,
+        actorRole: "admin",
+        action: "CATEGORY_PUBLISH_TOGGLED",
+        entityType: "category",
+        entityId: cat.id,
+        details: { isPublished: nextPub },
+      });
+      return { status: 200, body: { ok: true, category: cat } };
     }
 
     return { status: 400, body: { error: "Unknown action." } };
