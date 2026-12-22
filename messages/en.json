@@ -1,0 +1,64 @@
+{
+  "brand": {
+    "name": "PADANISA",
+    "teluguName": "పదనిస",
+    "title": "The Telugu Kitchen",
+    "teluguTagline": "రుచుల రాగం... ప్రతి ముద్దలో తెలుగుతనం!",
+    "englishTagline": "A Symphony of Authentic Telugu Flavours."
+  },
+  "roles": {
+    "customer": {
+      "title": "Customer",
+      "subtitle": "Discover authentic Telugu flavours."
+    },
+    "kitchen": {
+      "title": "Kitchen Partner",
+      "subtitle": "Prepare and manage fresh food orders."
+    },
+    "rider": {
+      "title": "Delivery Partner",
+      "subtitle": "Deliver happiness to customers."
+    },
+    "admin": {
+      "title": "Administrator",
+      "subtitle": "Manage the PADANISA business ecosystem."
+    }
+  },
+  "common": {
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "logout": "Sign Out",
+    "search": "Search dishes, flavours...",
+    "veg": "Veg",
+    "egg": "Egg",
+    "nonVeg": "Non-Veg",
+    "add": "Add",
+    "added": "Added",
+    "soldOut": "Sold Out",
+    "unavailable": "Unavailable",
+    "freeDelivery": "Free Delivery",
+    "cashOnDelivery": "Cash on Delivery",
+    "language": "తెలుగు",
+    "back": "Back",
+    "next": "Next"
+  },
+  "servicePeriods": {
+    "UDAYAM": "PADANISA UDAYAM | Morning Tiffins",
+    "VINDU": "PADANISA VINDU | Lunch",
+    "CHIRUTHINDI": "PADANISA CHIRUTHINDI | Evening Snacks",
+    "RATRI_VINDU": "PADANISA RATRI VINDU | Dinner"
+  },
+  "serviceability": {
+    "serviceable": "Great news! PADANISA delivers to your location.",
+    "notServiceable": "We haven't reached your area yet. Join our waitlist and we'll notify you when we arrive."
+  },
+  "nav": {
+    "home": "Home",
+    "menu": "Menu",
+    "orders": "Orders",
+    "favourites": "Favourites",
+    "profile": "Profile"
+  }
+}

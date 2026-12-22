@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+:root {
+  --padanisa-forest: #102D23;
+  --padanisa-emerald: #173D32;
+  --padanisa-gold: #D4AF68;
+  --padanisa-gold-dark: #9B7A3B;
+  --padanisa-ivory: #FFF1D8;
+  --padanisa-maroon: #701F30;
+
+  --background: #FCF9F3;
+  --foreground: #102D23;
+  --card: #FFFFFF;
+  --card-foreground: #102D23;
+  --muted: #F3ECE0;
+  --muted-foreground: #4D635B;
+  --border: #E5DAC6;
+  --accent: #D4AF68;
+  --accent-foreground: #102D23;
+}
+
+.dark {
+  --background: #0A1B15;
+  --foreground: #FFF1D8;
+  --card: #102D23;
+  --card-foreground: #FFF1D8;
+  --muted: #173D32;
+  --muted-foreground: #C2D1C9;
+  --border: #234E40;
+  --accent: #D4AF68;
+  --accent-foreground: #102D23;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-forest: #102D23;
+  --color-emerald: #173D32;
+  --color-gold: #D4AF68;
+  --color-ivory: #FFF1D8;
+  --color-maroon: #701F30;
+  --font-serif: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-manrope), var(--font-telugu), system-ui, sans-serif;
+  --font-telugu: var(--font-telugu), sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-telugu {
+  font-family: var(--font-telugu), var(--font-sans);
+}
+
+/* Custom subtle gold scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 104, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 104, 0.6);
+}

@@ -1,0 +1,35 @@
+{
+  "name": "PADANISA – The Telugu Kitchen",
+  "short_name": "PADANISA",
+  "description": "A Symphony of Authentic Telugu Flavours | రుచుల రాగం... ప్రతి ముద్దలో తెలుగుతనం!",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#102D23",
+  "theme_color": "#102D23",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/branding/padanisa-hero-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Order Food",
+      "short_name": "Order",
+      "url": "/customer"
+    },
+    {
+      "name": "Kitchen Portal",
+      "short_name": "Kitchen",
+      "url": "/kitchen"
+    },
+    {
+      "name": "Rider Portal",
+      "short_name": "Rider",
+      "url": "/rider"
+    }
+  ]
+}
