@@ -67,9 +67,9 @@ export async function POST(req: NextRequest) {
     };
     s.addresses.push(addr);
 
-    // Mark profile onboarded if name is present
+    // Mark profile onboarded whenever a delivery address is saved
     const prof = s.profiles.find((p) => p.id === auth.user.id);
-    if (prof && prof.fullName.trim().length >= 2) {
+    if (prof) {
       prof.isOnboarded = true;
     }
     return addr;

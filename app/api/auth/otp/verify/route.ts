@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Valid OTP — consume it and load/create profile
-    const result = mutateStore((s): { profile: Profile | null; error?: string } => {
+    const result = mutateStore((s): { profile: Profile | null; hasAddress: boolean; error?: string } => {
       delete s.devOtps[email];
       let profile = s.profiles.find((p) => p.email.toLowerCase() === email) ?? null;
 
@@ -134,6 +134,7 @@ export async function POST(req: NextRequest) {
         if (requestedRole !== "customer") {
           return {
             profile: null,
+            hasAddress: false,
             error: "Staff/partner accounts must be provisioned by an administrator.",
           };
         }
@@ -163,14 +164,20 @@ export async function POST(req: NextRequest) {
       if (!profile.roles.includes(requestedRole)) {
         return {
           profile: null,
+          hasAddress: false,
           error: `Account does not hold '${requestedRole}' authorization.`,
         };
       }
       if (profile.isSuspended) {
-        return { profile: null, error: "Account is suspended." };
+        return { profile: null, hasAddress: false, error: "Account is suspended." };
       }
 
-      return { profile };
+      const hasAddress = s.addresses.some((a) => a.userId === profile!.id);
+      if (hasAddress && !profile.isOnboarded) {
+        profile.isOnboarded = true;
+      }
+
+      return { profile, hasAddress };
     });
 
     if (!result.profile) {
@@ -184,7 +191,8 @@ export async function POST(req: NextRequest) {
       ok: true,
       user: result.profile,
       activeRole: requestedRole,
-      needsOnboarding: requestedRole === "customer" && !result.profile.isOnboarded,
+      needsOnboarding:
+        requestedRole === "customer" && !result.profile.isOnboarded && !result.hasAddress,
     });
   } catch (err) {
     logEvent("error", "otp_verify_exception", { error: String(err) });

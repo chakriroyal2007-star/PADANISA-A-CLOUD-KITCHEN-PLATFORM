@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LocateFixed, MapPin, CheckCircle2, AlertTriangle } from "lucide-react";
 import { PadanisaHeader } from "@/components/brand/PadanisaHeader";
@@ -34,6 +34,18 @@ export default function CustomerOnboardingPage() {
   const [waitlistDone, setWaitlistDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.profile) {
+          if (d.profile.fullName) setFullName(d.profile.fullName);
+          if (d.profile.mobileNumber) setMobileNumber(d.profile.mobileNumber);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const checkLocation = async (latitude: number, longitude: number) => {
     setLat(latitude);
