@@ -36,6 +36,19 @@ function AuthFormInner() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [devPartnerEmail, setDevPartnerEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (role === "customer") return;
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.devPartners?.[role]) {
+          setDevPartnerEmail(d.devPartners[role]);
+        }
+      })
+      .catch(() => {});
+  }, [role]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -116,6 +129,20 @@ function AuthFormInner() {
             ? "Enter your Gmail address to receive a 6-digit one-time code."
             : "Enter your administrator-provisioned partner email to receive an OTP."}
         </p>
+        {devPartnerEmail && step === "email" && (
+          <div className="mt-3 rounded-xl border border-[#D4AF68]/40 bg-[#D4AF68]/10 p-2.5 text-xs flex items-center justify-between gap-2">
+            <span>
+              Dev {ROLE_LABELS[role]}: <strong>{devPartnerEmail}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setEmail(devPartnerEmail)}
+              className="shrink-0 rounded-lg bg-[#102D23] px-2.5 py-1 text-[11px] font-semibold text-[#D4AF68]"
+            >
+              Use Email
+            </button>
+          </div>
+        )}
       </div>
 
       {error && (
