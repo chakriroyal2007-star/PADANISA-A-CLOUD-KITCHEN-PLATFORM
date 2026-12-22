@@ -40,9 +40,15 @@ export async function POST(req: NextRequest) {
     const store = readStore();
     const domain = email.split("@")[1] ?? "";
 
+    const bootstrapAdmins = (process.env.ADMIN_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const isBootstrapAdmin = bootstrapAdmins.includes(email);
+
     // For customer sign-ups, enforce configurable allowed email domain policy (default: gmail.com)
-    // Staff/admin/rider accounts must already be provisioned in DB.
-    if (role !== "customer") {
+    // Staff/admin/rider accounts must already be provisioned in DB (or listed in ADMIN_EMAILS).
+    if (role !== "customer" && !isBootstrapAdmin) {
       const existing = store.profiles.find((p) => p.email.toLowerCase() === email);
       if (!existing || !existing.roles.includes(role)) {
         return NextResponse.json(

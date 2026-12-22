@@ -5,6 +5,7 @@ import { createSupabaseServerClient, isSupabaseConfigured } from "@/lib/database
 import { getProfileById, getProfileByEmail } from "@/lib/database/store";
 
 const DEV_COOKIE_NAME = "padanisa_dev_session";
+const ROLE_COOKIE_NAME = "padanisa_active_role";
 
 function getDevSecret(): string {
   return process.env.DEV_AUTH_SECRET || "padanisa-local-dev-secret-2026";
@@ -63,9 +64,21 @@ export async function setDevSessionCookie(userId: string, role: AppRole): Promis
   });
 }
 
+export async function setActiveRoleCookie(role: AppRole): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(ROLE_COOKIE_NAME, role, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60,
+  });
+}
+
 export async function clearSessionCookies(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(DEV_COOKIE_NAME);
+  cookieStore.delete(ROLE_COOKIE_NAME);
 }
 
 export interface AuthContext {
@@ -90,7 +103,12 @@ export async function getAuthenticatedUser(
           (await getProfileById(data.user.id)) ??
           (await getProfileByEmail(data.user.email));
         if (profile && !profile.isSuspended) {
-          const activeRole = profile.roles[0] ?? "customer";
+          const cookieStore = await cookies();
+          const preferredRole = cookieStore.get(ROLE_COOKIE_NAME)?.value as AppRole | undefined;
+          const activeRole =
+            preferredRole && profile.roles.includes(preferredRole)
+              ? preferredRole
+              : profile.roles[0] ?? "customer";
           if (requiredRoles && !requiredRoles.some((r) => profile.roles.includes(r))) {
             return null;
           }

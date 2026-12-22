@@ -4,7 +4,7 @@ import { z } from "zod";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { logEvent } from "@/lib/security/logger";
 import { createSupabaseServerClient, isSupabaseConfigured } from "@/lib/database/supabase";
-import { isDevAuthEnabled, setDevSessionCookie } from "@/lib/security/session";
+import { isDevAuthEnabled, setActiveRoleCookie, setDevSessionCookie } from "@/lib/security/session";
 import { addAuditLog, mutateStore, readStore } from "@/lib/database/store";
 import type { AppRole, Profile } from "@/types/domain";
 
@@ -51,41 +51,70 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const profile = mutateStore((s) => {
+      const bootstrapAdmins = (process.env.ADMIN_EMAILS || "")
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean);
+      const isBootstrapAdmin = bootstrapAdmins.includes(email);
+
+      const res = mutateStore((s) => {
         let existing = s.profiles.find((p) => p.email.toLowerCase() === email);
         if (!existing) {
-          if (requestedRole !== "customer") {
-            return null;
+          if (requestedRole !== "customer" && !isBootstrapAdmin) {
+            return { profile: null, hasAddress: false };
           }
           existing = {
             id: data.user!.id,
             email,
-            fullName: "",
+            fullName: isBootstrapAdmin ? "PADANISA Founder" : "",
             mobileVerified: false,
             preferredLanguage: "en",
             spicePreference: "MEDIUM",
-            isOnboarded: false,
+            isOnboarded: isBootstrapAdmin,
             isSuspended: false,
-            roles: ["customer"],
+            roles: isBootstrapAdmin
+              ? ["admin", "kitchen", "rider", "customer"]
+              : ["customer"],
             createdAt: new Date().toISOString(),
           };
           s.profiles.push(existing);
+        } else if (isBootstrapAdmin) {
+          for (const r of ["admin", "kitchen", "rider", "customer"] as const) {
+            if (!existing.roles.includes(r)) existing.roles.push(r);
+          }
+          existing.isOnboarded = true;
         }
-        return existing;
+        if (isBootstrapAdmin && requestedRole === "rider" && !s.riders.some((r) => r.id === existing!.id)) {
+          s.riders.push({
+            id: existing!.id,
+            fullName: existing!.fullName || "PADANISA Founder (Rider Test)",
+            email: existing!.email,
+            vehicleType: "Two-Wheeler",
+            licenseVerified: true,
+            insuranceVerified: true,
+            approvalStatus: "APPROVED",
+            isOnline: true,
+          });
+        }
+        const hasAddress = s.addresses.some((a) => a.userId === existing!.id);
+        return { profile: existing, hasAddress };
       });
 
-      if (!profile || !profile.roles.includes(requestedRole)) {
+      if (!res.profile || !res.profile.roles.includes(requestedRole)) {
         return NextResponse.json(
           { error: "Unauthorized for the selected role." },
           { status: 403 }
         );
       }
 
+      await setActiveRoleCookie(requestedRole);
+
       return NextResponse.json({
         ok: true,
-        user: profile,
+        user: res.profile,
         activeRole: requestedRole,
-        needsOnboarding: requestedRole === "customer" && !profile.isOnboarded,
+        needsOnboarding:
+          requestedRole === "customer" && !res.profile.isOnboarded && !res.hasAddress,
       });
     }
 
