@@ -76,9 +76,14 @@ export default function KitchenPortalPage() {
               <ChefHat className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="font-editorial text-xl font-bold">{kitchen?.name || "PADANISA Kitchen"}</h1>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#9B7A3B] dark:text-[#D4AF68]">
+                Padanisa Kitchen
+              </span>
+              <h1 className="font-editorial text-2xl font-bold">
+                {kitchen?.name || "Every great meal begins here."}
+              </h1>
               <p className="text-xs text-muted-foreground">
-                Status: {kitchen?.isOpen ? "OPEN" : "CLOSED"} •{" "}
+                Every great meal begins here • Status: {kitchen?.isOpen ? "OPEN" : "CLOSED"} •{" "}
                 {kitchen?.acceptingOrders ? "Accepting Orders" : "Paused"}
               </p>
             </div>

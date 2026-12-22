@@ -143,58 +143,74 @@ export default function AdminPortalPage() {
     <div className="min-h-screen flex flex-col bg-background">
       <PadanisaHeader portalLabel="Administrator Command Centre" showLogout />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-editorial text-2xl sm:text-3xl font-bold">
-              PADANISA Command Centre
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Mode: <strong>{data.platformSettings.mode}</strong> • FSSAI:{" "}
-              <strong>{data.complianceSettings.fssaiStatus}</strong>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={exportOrdersCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold"
-          >
-            <Download className="h-3.5 w-3.5" /> Export Orders CSV
-          </button>
-        </div>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Executive Dark Emerald Sidebar (Desktop) */}
+        <aside className="lg:col-span-3">
+          <div className="sticky top-20 rounded-3xl bg-[#102D23] p-5 text-[#FFF1D8] shadow-xl space-y-5">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#D4AF68]">
+                Executive Console
+              </span>
+              <h1 className="mt-1 font-editorial text-xl font-bold">
+                Padanisa Command Centre
+              </h1>
+              <p className="mt-1 text-xs text-[#FFF1D8]/75">
+                Your kitchen. Your customers. Your growth.
+              </p>
+            </div>
 
-        {error && (
-          <div className="rounded-xl border border-[#701F30]/40 bg-[#701F30]/10 p-3 text-xs text-[#701F30] dark:text-red-300">
-            {error}
-          </div>
-        )}
+            <nav className="flex flex-wrap lg:flex-col gap-1.5" aria-label="Admin sections">
+              {(
+                [
+                  ["overview", "Analytics Overview"],
+                  ["approvals", "Founder Approvals"],
+                  ["orders", "Orders & Dispatch"],
+                  ["settlements", "COD & Settlements"],
+                  ["inventory", "Inventory & Expenses"],
+                  ["staff", "Riders & Staff"],
+                  ["settings", "Settings & Compliance"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  className={`rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                    tab === key
+                      ? "bg-[#D4AF68] text-[#102D23] shadow"
+                      : "text-[#FFF1D8]/80 hover:bg-[#173D32]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
 
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["overview", "Analytics Overview"],
-              ["approvals", "Founder Approvals"],
-              ["orders", "Orders & Dispatch"],
-              ["settlements", "COD & Settlements"],
-              ["inventory", "Inventory & Expenses"],
-              ["staff", "Riders & Staff"],
-              ["settings", "Settings & Compliance"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold ${
-                tab === key
-                  ? "bg-[#102D23] text-[#D4AF68]"
-                  : "bg-card border border-border text-muted-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+            <div className="border-t border-white/10 pt-4 text-[11px] space-y-1.5">
+              <p>
+                Mode: <strong className="text-[#D4AF68]">{data.platformSettings.mode}</strong>
+              </p>
+              <p>
+                FSSAI:{" "}
+                <strong className="text-[#D4AF68]">{data.complianceSettings.fssaiStatus}</strong>
+              </p>
+              <button
+                type="button"
+                onClick={exportOrdersCsv}
+                className="mt-2 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4AF68]/40 bg-[#173D32] px-3 py-2 text-xs font-bold text-[#FFF1D8]"
+              >
+                <Download className="h-3.5 w-3.5 text-[#D4AF68]" /> Export Orders CSV
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div className="lg:col-span-9 space-y-6">
+          {error && (
+            <div className="rounded-xl border border-[#701F30]/40 bg-[#701F30]/10 p-3 text-xs text-[#701F30] dark:text-red-300">
+              {error}
+            </div>
+          )}
 
         {tab === "overview" && (
           <div className="space-y-6">
@@ -764,6 +780,7 @@ export default function AdminPortalPage() {
             </div>
           </div>
         )}
+        </div>
       </main>
     </div>
   );

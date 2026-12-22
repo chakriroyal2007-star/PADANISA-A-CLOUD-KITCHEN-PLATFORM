@@ -3,50 +3,44 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import {
-  Clock,
+  CheckCircle2,
   Heart,
   Home,
   MapPin,
   Menu as MenuIcon,
   Minus,
   Plus,
+  Printer,
   Search,
-  Share2,
   ShoppingBag,
+  Sparkles,
   Star,
   Tag,
   Truck,
   User,
   X,
-  CheckCircle2,
-  Printer,
 } from "lucide-react";
 import { PadanisaHeader } from "@/components/brand/PadanisaHeader";
 import { useAppPrefs } from "@/components/providers/AppProviders";
 import { formatPaise } from "@/lib/utils/cn";
-import { LeafletMap } from "@/components/maps/LeafletMap";
+import { MealClockBanner } from "@/components/customer/MealClockBanner";
+import { FoodCard, type EnrichedMenuItem } from "@/components/customer/FoodCard";
+import { DishDetailModal } from "@/components/customer/DishDetailModal";
+import { OrderCelebrationModal } from "@/components/customer/OrderCelebrationModal";
+import { OrderTrackingView } from "@/components/customer/OrderTrackingView";
+import { MenuSkeletonGrid } from "@/components/ui/PadanisaBadges";
 import type {
   Category,
   CustomerAddress,
-  MenuItem,
   Order,
   Profile,
   Review,
   SelectedCustomization,
   ServicePeriod,
+  ServicePeriodCode,
 } from "@/types/domain";
-
-type EnrichedMenuItem = MenuItem & {
-  availableInCurrentPeriod: boolean;
-  isOrderableNow: boolean;
-  freshBatch: {
-    id: string;
-    batchCode: string;
-    remainingPortions: number;
-    availableUntil: string;
-  } | null;
-};
 
 interface CartPayload {
   items: {
@@ -79,15 +73,57 @@ interface CartPayload {
   appliedCoupon: string | null;
 }
 
+const HERO_BY_PERIOD: Record<
+  ServicePeriodCode,
+  { headline: string; sub: string; image: string }
+> = {
+  UDAYAM: {
+    headline: "Wake Up to Telugu Flavours.",
+    sub: "Golden crispy dosa, soft ghee podi idli, fresh chutney & hot sambar.",
+    image: "/food/dosa.jpg",
+  },
+  VINDU: {
+    headline: "A Feast That Feels Like Home.",
+    sub: "Traditional Telugu Bhojanam, aromatic Dum Biryani & homestyle curries.",
+    image: "/food/bhojanam.jpg",
+  },
+  CHIRUTHINDI: {
+    headline: "Little Bites. Big Happiness.",
+    sub: "Hot crispy mirchi bajji, Mysore bonda, fresh fruit juices & shakes.",
+    image: "/food/snacks-bajji.jpg",
+  },
+  RATRI_VINDU: {
+    headline: "End Your Day on a Delicious Note.",
+    sub: "Flaky parotta with kurma, comforting tiffins & warm evening favourites.",
+    image: "/food/chicken-biryani.jpg",
+  },
+};
+
+function getIstGreeting(name?: string): string {
+  const hourStr = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    hour12: false,
+  }).format(new Date());
+  const h = Number(hourStr);
+  const who = name ? `, ${name.split(" ")[0]}` : "";
+  if (h >= 5 && h < 12) return `Good morning${who}!`;
+  if (h >= 12 && h < 17) return `Ready for a delicious lunch${who}?`;
+  if (h >= 17 && h < 20) return `Evening cravings${who}?`;
+  return `Let's end the day deliciously${who}.`;
+}
+
 export default function CustomerPortalPage() {
   const { lang, t } = useAppPrefs();
   const [tab, setTab] = useState<"home" | "menu" | "orders" | "favourites" | "profile">("home");
+  const [loadingMenu, setLoadingMenu] = useState(true);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<EnrichedMenuItem[]>([]);
+  const [servicePeriods, setServicePeriods] = useState<ServicePeriod[]>([]);
   const [clock, setClock] = useState<{
     istTimeFormatted: string;
     activePeriod: ServicePeriod | null;
@@ -106,10 +142,12 @@ export default function CustomerPortalPage() {
 
   const [cart, setCart] = useState<CartPayload | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [basketToast, setBasketToast] = useState<string | null>(null);
   const [couponInput, setCouponInput] = useState("");
   const [checkoutNotes, setCheckoutNotes] = useState("");
   const [placingOrder, setPlacingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [celebrationOrder, setCelebrationOrder] = useState<Order | null>(null);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [favourites, setFavourites] = useState<string[]>([]);
@@ -134,10 +172,8 @@ export default function CustomerPortalPage() {
   const [onlyAvailableNow, setOnlyAvailableNow] = useState(false);
   const [onlyHealthy, setOnlyHealthy] = useState(false);
 
-  // Dish customization modal
-  const [customizingItem, setCustomizingItem] = useState<EnrichedMenuItem | null>(null);
-  const [selectedCustoms, setSelectedCustoms] = useState<SelectedCustomization[]>([]);
-  const [dishNotes, setDishNotes] = useState("");
+  // Dish detail modal
+  const [detailItem, setDetailItem] = useState<EnrichedMenuItem | null>(null);
 
   // Review modal
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
@@ -159,9 +195,11 @@ export default function CustomerPortalPage() {
       setCategories(m.categories);
       setItems(m.items);
       setClock(m.clock);
+      setServicePeriods(m.servicePeriods || []);
       setKitchenInfo(m.kitchen);
       setPlatformMode(m.platformSettings.mode);
       setReviews(m.reviews || []);
+      setLoadingMenu(false);
     }
     if (profRes.ok) {
       const p = await profRes.json();
@@ -223,6 +261,11 @@ export default function CustomerPortalPage() {
     });
   }, [items, categories, selectedCategory, onlyHealthy, dietFilter, onlyAvailableNow, searchQuery]);
 
+  const showToast = (msg: string) => {
+    setBasketToast(msg);
+    setTimeout(() => setBasketToast(null), 2200);
+  };
+
   const updateCartQty = async (
     menuItemId: string,
     quantity: number,
@@ -242,6 +285,7 @@ export default function CustomerPortalPage() {
     });
     if (res.ok) {
       setCart(await res.json());
+      if (quantity > 0) showToast("Added to your Padanisa basket.");
     }
   };
 
@@ -282,12 +326,11 @@ export default function CustomerPortalPage() {
         setOrderError(data.error || "Could not place order.");
       } else {
         setCartOpen(false);
-        setTab("orders");
-        setTrackingOrder(data.order);
+        setCelebrationOrder(data.order);
         await loadAll();
       }
     } catch {
-      setOrderError("Network error while placing order.");
+      setOrderError("We lost the connection. Let's try again.");
     } finally {
       setPlacingOrder(false);
     }
@@ -317,59 +360,33 @@ export default function CustomerPortalPage() {
     if (res.ok) {
       setReviewOrder(null);
       setReviewComment("");
+      showToast("Your feedback helps our kitchen grow.");
       await loadAll();
     }
   };
 
   const currentAddress = addresses.find((a) => a.id === selectedAddressId);
+  const heroPeriod = clock?.activePeriod?.code || "VINDU";
+  const heroContent = HERO_BY_PERIOD[heroPeriod];
+  const dailySpecials = items.filter((i) => i.isDailySpecial).slice(0, 3);
+  const cartCount = cart?.items.reduce((a, b) => a + b.quantity, 0) ?? 0;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background pb-20 sm:pb-8">
+    <div className="min-h-screen flex flex-col bg-[#FAF7F0] dark:bg-background pb-24 sm:pb-10">
       <PadanisaHeader
         portalLabel={
           currentAddress
             ? `${currentAddress.label}: ${currentAddress.locality}`
-            : "Customer Portal"
+            : "The Telugu Kitchen"
         }
         userName={profile?.fullName || profile?.email}
         showLogout
       />
 
-      {/* Smart Meal Clock & Status Bar */}
-      <div className="border-b border-border bg-[#173D32] text-[#FFF1D8]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs">
-          <div className="flex items-center gap-2">
-            <Clock className="h-3.5 w-3.5 text-[#D4AF68]" />
-            <span>{clock?.istTimeFormatted || "IST"}</span>
-            <span className="text-[#D4AF68]">•</span>
-            <span className="font-semibold">
-              {clock?.activePeriod
-                ? lang === "te"
-                  ? clock.activePeriod.nameTe
-                  : clock.activePeriod.nameEn
-                : clock?.nextPeriod
-                ? `Closed • Opens ${clock.nextPeriod.startTimeIst} IST`
-                : "Kitchen Schedule"}
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            {platformMode === "PRE_LAUNCH" && (
-              <span className="rounded-full bg-[#701F30] px-2.5 py-0.5 text-[11px] font-semibold">
-                PRE-LAUNCH PREVIEW (Ordering Disabled)
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1 text-[#D4AF68]">
-              <MapPin className="h-3.5 w-3.5" />
-              {kitchenInfo?.publicAreaLabel || "Annamayya Nagar, Tirupati"}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Desktop Top Nav */}
-      <nav className="hidden sm:block border-b border-border bg-card">
+      {/* Desktop Editorial Sub-Nav */}
+      <nav className="hidden sm:block sticky top-[65px] z-30 border-b border-border bg-card/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5">
-          <div className="flex gap-2">
+          <div className="flex items-center gap-1.5">
             {(
               [
                 ["home", t.nav.home],
@@ -383,9 +400,9 @@ export default function CustomerPortalPage() {
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   tab === key
-                    ? "bg-[#102D23] text-[#D4AF68]"
+                    ? "bg-[#102D23] text-[#D4AF68] shadow-sm"
                     : "text-muted-foreground hover:bg-muted"
                 }`}
               >
@@ -397,49 +414,198 @@ export default function CustomerPortalPage() {
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#102D23] px-4 py-1.5 text-xs font-semibold text-[#FFF1D8] hover:bg-[#173D32]"
+            className="inline-flex items-center gap-2 rounded-full bg-[#102D23] px-4 py-2 text-xs font-bold text-[#FFF1D8] shadow transition hover:bg-[#173D32]"
           >
             <ShoppingBag className="h-3.5 w-3.5 text-[#D4AF68]" />
-            <span>Cart ({cart?.items.reduce((a, b) => a + b.quantity, 0) ?? 0})</span>
+            <span>Basket ({cartCount})</span>
             {cart && cart.pricing.subtotalPaise > 0 && (
               <span className="text-[#D4AF68]">
-                {formatPaise(cart.pricing.totalPayablePaise)}
+                • {formatPaise(cart.pricing.totalPayablePaise)}
               </span>
             )}
           </button>
         </div>
       </nav>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
-        {(tab === "home" || tab === "menu" || tab === "favourites") && (
-          <div className="space-y-6">
-            {tab === "home" && (
-              <section className="relative overflow-hidden rounded-2xl bg-[#102D23] p-6 sm:p-8 text-[#FFF1D8] shadow-md">
-                <div className="relative z-10 max-w-2xl">
-                  <p className="text-xs uppercase tracking-widest text-[#D4AF68]">
-                    {profile?.fullName
-                      ? `Namaskaram, ${profile.fullName}`
-                      : "Namaskaram!"}
-                  </p>
-                  <h1 className="mt-1 font-editorial text-2xl sm:text-4xl font-bold">
-                    {lang === "te" ? t.brand.teluguTagline : t.brand.englishTagline}
-                  </h1>
-                  <p className="mt-2 text-xs sm:text-sm text-[#FFF1D8]/80">
-                    Freshly prepared in our Tirupati kitchen • Free Delivery on food orders above ₹200 • Cash on Delivery.
-                  </p>
+      {/* Basket Confirmation Toast */}
+      {basketToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-4 z-50 rounded-xl border border-[#D4AF68] bg-[#102D23] px-4 py-2.5 text-xs font-bold text-[#FFF1D8] shadow-xl"
+        >
+          {basketToast}
+        </div>
+      )}
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 space-y-8">
+        {tab === "home" && (
+          <>
+            {/* Dynamic Greeting + Location Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-foreground">
+                  {getIstGreeting(profile?.fullName)}
+                </h1>
+                <p className="mt-1 font-telugu text-sm text-[#701F30] dark:text-[#D4AF68]">
+                  ఈరోజు ఏం తిందాం? • మీకు ఇష్టమైన రుచులు సిద్ధంగా ఉన్నాయి!
+                </p>
+              </div>
+              {platformMode === "PRE_LAUNCH" && (
+                <span className="rounded-full bg-[#701F30] px-3.5 py-1.5 text-xs font-bold text-white">
+                  PRE-LAUNCH PREVIEW (Ordering Disabled)
+                </span>
+              )}
+            </div>
+
+            {/* Dynamic Service-Period Cinematic Hero */}
+            <section className="relative overflow-hidden rounded-3xl bg-[#102D23] text-[#FFF1D8] shadow-xl">
+              <Image
+                src={heroContent.image}
+                alt={heroContent.headline}
+                fill
+                priority
+                className="object-cover opacity-45"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#102D23] via-[#102D23]/85 to-transparent" />
+              <div className="relative z-10 max-w-2xl p-7 sm:p-12 space-y-4">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF68]/50 bg-[#102D23]/80 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#D4AF68]">
+                  <Sparkles className="h-3 w-3" />{" "}
+                  {clock?.activePeriod?.nameEn || "PADANISA Kitchen"}
+                </span>
+                <h2 className="font-editorial text-3xl sm:text-5xl font-bold leading-tight">
+                  {heroContent.headline}
+                </h2>
+                <p className="text-sm sm:text-base text-[#FFF1D8]/85">
+                  {heroContent.sub}
+                </p>
+                <div className="flex flex-wrap gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setTab("menu")}
+                    className="rounded-xl bg-[#D4AF68] px-6 py-3 text-sm font-bold text-[#102D23] shadow transition hover:bg-[#E8C98E]"
+                  >
+                    Explore Today&apos;s Menu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlyHealthy(true);
+                      setTab("menu");
+                    }}
+                    className="rounded-xl border border-[#D4AF68]/50 px-6 py-3 text-sm font-semibold text-[#FFF1D8] hover:bg-white/10"
+                  >
+                    Healthy Bowls &amp; Salads
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Trust Strip */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+              {[
+                "Freshly prepared",
+                "Authentic Telugu recipes",
+                "Direct kitchen delivery",
+                "Carefully packed",
+              ].map((promise) => (
+                <div
+                  key={promise}
+                  className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 font-semibold shadow-xs"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#D4AF68]" />
+                  <span>{promise}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* PADANISA MEAL CLOCK */}
+            {clock && (
+              <MealClockBanner
+                istTimeFormatted={clock.istTimeFormatted}
+                activePeriod={clock.activePeriod}
+                nextPeriod={clock.nextPeriod}
+                servicePeriods={servicePeriods}
+                lang={lang}
+                kitchenOpen={Boolean(kitchenInfo?.isOpen && kitchenInfo?.acceptingOrders)}
+              />
+            )}
+
+            {/* Today's Vindu Specials */}
+            {dailySpecials.length > 0 && (
+              <section className="space-y-4">
+                <div className="flex items-end justify-between">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9B7A3B] dark:text-[#D4AF68]">
+                      Chef&apos;s Selection
+                    </span>
+                    <h2 className="font-editorial text-2xl font-bold">Today&apos;s Vindu</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab("menu")}
+                    className="text-xs font-bold text-[#102D23] dark:text-[#D4AF68] underline"
+                  >
+                    View full menu
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {dailySpecials.map((item) => (
+                    <FoodCard
+                      key={item.id}
+                      item={item}
+                      lang={lang}
+                      isFavourite={favourites.includes(item.id)}
+                      cartQuantity={
+                        cart?.items.find((c) => c.menuItemId === item.id)?.quantity ?? 0
+                      }
+                      onToggleFavourite={toggleFav}
+                      onOpenDetail={setDetailItem}
+                      onQuickAdd={(it) => updateCartQty(it.id, 1)}
+                      onUpdateQty={(it, q) => updateCartQty(it.id, q)}
+                    />
+                  ))}
                 </div>
               </section>
             )}
 
-            {/* Search & Filters */}
+            {/* Made With Love Brand Story */}
+            <section className="rounded-3xl border border-border bg-[#102D23] p-7 sm:p-10 text-[#FFF1D8] flex flex-col sm:flex-row items-center justify-between gap-6">
+              <div className="max-w-xl space-y-2">
+                <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#D4AF68]">
+                  Made With Love • Tirupati
+                </span>
+                <h2 className="font-editorial text-2xl sm:text-3xl font-bold">
+                  Our Kitchen, Our Recipes, Our Family.
+                </h2>
+                <p className="text-xs sm:text-sm text-[#FFF1D8]/80 leading-relaxed">
+                  Every dish at PADANISA is prepared fresh in small batches in Annamayya Nagar,
+                  Tirupati — never outsourced, never stored overnight, and delivered directly
+                  by our trusted team.
+                </p>
+              </div>
+              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-[#D4AF68]">
+                <Image
+                  src="/branding/padanisa-hero-logo.jpg"
+                  alt="PADANISA Seal"
+                  fill
+                  className="object-cover"
+                />
+              </div>
+            </section>
+          </>
+        )}
+
+        {(tab === "menu" || tab === "favourites") && (
+          <div className="space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.common.search}
-                  className="w-full rounded-xl border border-border bg-card py-2 pl-9 pr-4 text-sm focus:border-[#D4AF68] focus:outline-none"
+                  className="w-full rounded-xl border border-border bg-card py-2.5 pl-10 pr-4 text-sm focus:border-[#D4AF68] focus:outline-none"
                 />
               </div>
 
@@ -449,7 +615,7 @@ export default function CustomerPortalPage() {
                     key={d}
                     type="button"
                     onClick={() => setDietFilter(d)}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                    className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
                       dietFilter === d
                         ? "border-[#D4AF68] bg-[#102D23] text-[#D4AF68]"
                         : "border-border bg-card text-muted-foreground"
@@ -461,20 +627,20 @@ export default function CustomerPortalPage() {
                 <button
                   type="button"
                   onClick={() => setOnlyHealthy((v) => !v)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
                     onlyHealthy
                       ? "border-[#D4AF68] bg-[#102D23] text-[#D4AF68]"
                       : "border-border bg-card text-muted-foreground"
                   }`}
                 >
-                  Healthy Bowls & Salads
+                  Healthy Bowls &amp; Salads
                 </button>
                 <button
                   type="button"
                   onClick={() => setOnlyAvailableNow((v) => !v)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
                     onlyAvailableNow
-                      ? "border-emerald-600 bg-emerald-600/15 text-emerald-700 dark:text-emerald-300"
+                      ? "border-emerald-700 bg-emerald-600/15 text-emerald-800 dark:text-emerald-300"
                       : "border-border bg-card text-muted-foreground"
                   }`}
                 >
@@ -483,13 +649,15 @@ export default function CustomerPortalPage() {
               </div>
             </div>
 
-            {/* Categories */}
             <div className="flex gap-2 overflow-x-auto pb-1">
               <button
                 type="button"
-                onClick={() => setSelectedCategory("ALL")}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold ${
-                  selectedCategory === "ALL"
+                onClick={() => {
+                  setSelectedCategory("ALL");
+                  setOnlyHealthy(false);
+                }}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold ${
+                  selectedCategory === "ALL" && !onlyHealthy
                     ? "bg-[#D4AF68] text-[#102D23]"
                     : "bg-card border border-border text-muted-foreground"
                 }`}
@@ -500,8 +668,11 @@ export default function CustomerPortalPage() {
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold ${
+                  onClick={() => {
+                    setSelectedCategory(cat.id);
+                    setOnlyHealthy(false);
+                  }}
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold ${
                     selectedCategory === cat.id
                       ? "bg-[#D4AF68] text-[#102D23]"
                       : "bg-card border border-border text-muted-foreground"
@@ -512,157 +683,60 @@ export default function CustomerPortalPage() {
               ))}
             </div>
 
-            {/* Menu Grid */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(tab === "favourites"
-                ? filteredItems.filter((i) => favourites.includes(i.id))
-                : filteredItems
-              ).map((item) => {
-                const inCart = cart?.items.find((c) => c.menuItemId === item.id);
-                const isFav = favourites.includes(item.id);
-                return (
-                  <div
+            {loadingMenu ? (
+              <MenuSkeletonGrid />
+            ) : (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {(tab === "favourites"
+                  ? filteredItems.filter((i) => favourites.includes(i.id))
+                  : filteredItems
+                ).map((item) => (
+                  <FoodCard
                     key={item.id}
-                    className="flex flex-col justify-between rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:border-[#D4AF68]/60"
-                  >
-                    <div>
-                      <div className="relative mb-3 h-40 w-full overflow-hidden rounded-xl bg-muted">
-                        <Image
-                          src={item.imageUrl || "/branding/padanisa-hero-logo.jpg"}
-                          alt={item.nameEn}
-                          fill
-                          className="object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => toggleFav(item.id)}
-                          aria-label="Toggle Favourite"
-                          className="absolute right-2 top-2 rounded-full bg-black/50 p-1.5 text-white hover:bg-black/70"
-                        >
-                          <Heart
-                            className={`h-4 w-4 ${
-                              isFav ? "fill-red-500 text-red-500" : ""
-                            }`}
-                          />
-                        </button>
-                        {item.freshBatch && (
-                          <span className="absolute left-2 top-2 rounded-full bg-[#102D23]/90 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF68]">
-                            FRESH BATCH • {item.freshBatch.remainingPortions} left
-                          </span>
-                        )}
-                      </div>
+                    item={item}
+                    lang={lang}
+                    isFavourite={favourites.includes(item.id)}
+                    cartQuantity={
+                      cart?.items.find((c) => c.menuItemId === item.id)?.quantity ?? 0
+                    }
+                    onToggleFavourite={toggleFav}
+                    onOpenDetail={setDetailItem}
+                    onQuickAdd={(it) => updateCartQty(it.id, 1)}
+                    onUpdateQty={(it, q) => updateCartQty(it.id, q)}
+                  />
+                ))}
+              </div>
+            )}
 
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span
-                            className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                              item.dietaryType === "VEG"
-                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                                : item.dietaryType === "EGG"
-                                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                                : "bg-red-500/15 text-red-700 dark:text-red-300"
-                            }`}
-                          >
-                            {item.dietaryType}
-                          </span>
-                          <h3 className="mt-1 font-editorial text-base font-bold text-card-foreground">
-                            {lang === "te" ? item.nameTe : item.nameEn}
-                          </h3>
-                          <p className="text-[11px] font-telugu text-muted-foreground">
-                            {lang === "te" ? item.nameEn : item.nameTe}
-                          </p>
-                        </div>
-                        <span className="font-bold text-sm text-foreground">
-                          {formatPaise(item.pricePaise)}
-                        </span>
-                      </div>
+            {tab === "favourites" &&
+              favourites.length === 0 &&
+              !loadingMenu && (
+                <div className="rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
+                  Find a flavour worth coming back to — tap the heart icon on any dish to save it here.
+                </div>
+              )}
 
-                      <p className="mt-2 text-xs text-muted-foreground line-clamp-2">
-                        {lang === "te" ? item.descriptionTe : item.descriptionEn}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between pt-2 border-t border-border">
-                      <span className="text-[11px] text-muted-foreground">
-                        {item.isSoldOut
-                          ? t.common.soldOut
-                          : `~${item.prepTimeMinutes} min`}
-                      </span>
-
-                      {item.isSoldOut ? (
-                        <span className="rounded-lg bg-muted px-3 py-1.5 text-xs font-semibold text-muted-foreground">
-                          Sold Out
-                        </span>
-                      ) : inCart ? (
-                        <div className="flex items-center gap-2 rounded-lg bg-[#102D23] px-2 py-1 text-[#FFF1D8]">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateCartQty(
-                                item.id,
-                                inCart.quantity - 1,
-                                inCart.selectedCustomizations
-                              )
-                            }
-                            aria-label="Decrease quantity"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="text-xs font-bold">{inCart.quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateCartQty(
-                                item.id,
-                                inCart.quantity + 1,
-                                inCart.selectedCustomizations
-                              )
-                            }
-                            aria-label="Increase quantity"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (item.customizationConfig.length > 0) {
-                              setCustomizingItem(item);
-                              setSelectedCustoms([]);
-                              setDishNotes("");
-                            } else {
-                              updateCartQty(item.id, 1);
-                            }
-                          }}
-                          className="rounded-lg bg-[#102D23] px-4 py-1.5 text-xs font-semibold text-[#D4AF68] transition hover:bg-[#173D32]"
-                        >
-                          + {t.common.add}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Verified Reviews */}
             {reviews.length > 0 && (
-              <section className="pt-6">
+              <section className="pt-4">
                 <h2 className="font-editorial text-xl font-bold mb-3">
                   Verified Customer Reviews
                 </h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {reviews.slice(0, 6).map((rev) => (
-                    <div key={rev.id} className="rounded-xl border border-border bg-card p-4 text-xs">
-                      <div className="flex items-center justify-between font-semibold">
+                    <div
+                      key={rev.id}
+                      className="rounded-2xl border border-border bg-card p-4 text-xs"
+                    >
+                      <div className="flex items-center justify-between font-bold">
                         <span>{rev.customerName}</span>
                         <span className="inline-flex items-center gap-1 text-[#D4AF68]">
                           <Star className="h-3.5 w-3.5 fill-[#D4AF68]" />
                           {rev.foodRating}/5
                         </span>
                       </div>
-                      {rev.comment && <p className="mt-2 text-muted-foreground">{rev.comment}</p>}
+                      {rev.comment && (
+                        <p className="mt-2 text-muted-foreground">{rev.comment}</p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -673,10 +747,44 @@ export default function CustomerPortalPage() {
 
         {tab === "orders" && (
           <div className="space-y-6">
-            <h2 className="font-editorial text-2xl font-bold">My Orders & Live Tracking</h2>
+            <h2 className="font-editorial text-2xl font-bold">My Orders &amp; Live Tracking</h2>
+
+            {trackingOrder && (
+              <OrderTrackingView
+                order={trackingOrder}
+                trackingData={trackingData}
+                onClose={() => setTrackingOrder(null)}
+                onShare={handleGenerateShare}
+                onReview={setReviewOrder}
+              />
+            )}
+
+            {shareUrl && (
+              <div className="rounded-2xl border border-[#D4AF68] bg-card p-4 text-xs">
+                <p className="font-bold">PADANISA Live Share Link (Expires in 4 hours):</p>
+                <a
+                  href={shareUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 block break-all text-[#9B7A3B] underline"
+                >
+                  {shareUrl}
+                </a>
+              </div>
+            )}
+
             {orders.length === 0 ? (
-              <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-                You have not placed any orders yet. Explore the PADANISA menu!
+              <div className="rounded-2xl border border-border bg-card p-10 text-center space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Something delicious belongs here. Explore our menu to place your first order.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab("menu")}
+                  className="rounded-xl bg-[#102D23] px-5 py-2.5 text-xs font-bold text-[#D4AF68]"
+                >
+                  Explore Our Menu
+                </button>
               </div>
             ) : (
               <div className="space-y-4">
@@ -687,15 +795,15 @@ export default function CustomerPortalPage() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                       <div>
-                        <span className="font-editorial text-lg font-bold text-foreground">
+                        <span className="font-editorial text-lg font-bold">
                           {ord.orderNumber}
                         </span>
                         <p className="text-xs text-muted-foreground">
                           {new Date(ord.placedAt).toLocaleString()} •{" "}
-                          {formatPaise(ord.totalPayablePaise)} (COD)
+                          {formatPaise(ord.totalPayablePaise)} (Cash on Delivery)
                         </p>
                       </div>
-                      <span className="rounded-full bg-[#102D23] px-3 py-1 text-xs font-semibold text-[#D4AF68]">
+                      <span className="rounded-full bg-[#102D23] px-3 py-1 text-xs font-bold text-[#D4AF68]">
                         {ord.status.replace(/_/g, " ")}
                       </span>
                     </div>
@@ -711,49 +819,28 @@ export default function CustomerPortalPage() {
                       ))}
                     </div>
 
-                    {ord.confirmationCode && ord.status !== "DELIVERED" && (
-                      <div className="mt-3 rounded-xl bg-[#D4AF68]/15 p-3 text-xs font-semibold text-[#102D23] dark:text-[#D4AF68]">
-                        Delivery Confirmation Code:{" "}
-                        <span className="font-mono text-base tracking-widest">
-                          {ord.confirmationCode}
-                        </span>{" "}
-                        (Share with rider only after receiving food & paying cash)
-                      </div>
-                    )}
-
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => setTrackingOrder(ord)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#102D23] px-3 py-1.5 text-xs font-semibold text-[#FFF1D8]"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#102D23] px-4 py-2 text-xs font-bold text-[#D4AF68]"
                       >
-                        <Truck className="h-3.5 w-3.5 text-[#D4AF68]" />
-                        Live Track
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleGenerateShare(ord.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold"
-                      >
-                        <Share2 className="h-3.5 w-3.5" />
-                        PADANISA Live Share
+                        <Truck className="h-3.5 w-3.5" /> Live Track
                       </button>
                       <button
                         type="button"
                         onClick={() => setReceiptOrder(ord)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold"
                       >
-                        <Printer className="h-3.5 w-3.5" />
-                        Receipt
+                        <Printer className="h-3.5 w-3.5" /> Receipt
                       </button>
                       {ord.status === "DELIVERED" && (
                         <button
                           type="button"
                           onClick={() => setReviewOrder(ord)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4AF68] px-3 py-1.5 text-xs font-semibold text-[#102D23]"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF68] px-3.5 py-2 text-xs font-bold text-[#102D23]"
                         >
-                          <Star className="h-3.5 w-3.5" />
-                          Leave Verified Review
+                          <Star className="h-3.5 w-3.5" /> Rate Experience
                         </button>
                       )}
                     </div>
@@ -761,101 +848,33 @@ export default function CustomerPortalPage() {
                 ))}
               </div>
             )}
-
-            {shareUrl && (
-              <div className="rounded-xl border border-[#D4AF68] bg-card p-4 text-xs">
-                <p className="font-semibold">PADANISA Live Share Link (Expires in 4 hours):</p>
-                <a
-                  href={shareUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 block break-all text-[#9B7A3B] underline"
-                >
-                  {shareUrl}
-                </a>
-              </div>
-            )}
-
-            {trackingOrder && trackingData && (
-              <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-editorial text-lg font-bold">
-                    Live Tracking: {trackingOrder.orderNumber}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setTrackingOrder(null)}
-                    className="text-xs text-muted-foreground hover:underline"
-                  >
-                    Close
-                  </button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {trackingData.rider
-                    ? `Rider: ${trackingData.rider.name} • GPS State: ${trackingData.rider.trackingState}`
-                    : "Awaiting rider assignment..."}
-                </p>
-                <LeafletMap
-                  center={[
-                    trackingData.rider?.latestLocation?.latitude ??
-                      trackingData.kitchenMarker.latitude,
-                    trackingData.rider?.latestLocation?.longitude ??
-                      trackingData.kitchenMarker.longitude,
-                  ]}
-                  markers={[
-                    {
-                      lat: trackingData.kitchenMarker.latitude,
-                      lng: trackingData.kitchenMarker.longitude,
-                      label: trackingData.kitchenMarker.label,
-                      type: "kitchen",
-                    },
-                    {
-                      lat: trackingData.customerMarker.latitude,
-                      lng: trackingData.customerMarker.longitude,
-                      label: trackingData.customerMarker.label,
-                      type: "customer",
-                    },
-                    ...(trackingData.rider?.latestLocation
-                      ? [
-                          {
-                            lat: trackingData.rider.latestLocation.latitude,
-                            lng: trackingData.rider.latestLocation.longitude,
-                            label: trackingData.rider.name,
-                            type: "rider" as const,
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              </div>
-            )}
           </div>
         )}
 
         {tab === "profile" && (
-          <div className="max-w-2xl space-y-4 rounded-2xl border border-border bg-card p-6">
-            <h2 className="font-editorial text-2xl font-bold">Account & Addresses</h2>
-            <div className="text-sm space-y-1">
+          <div className="max-w-2xl space-y-4 rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-sm">
+            <h2 className="font-editorial text-2xl font-bold">Account &amp; Addresses</h2>
+            <div className="text-sm space-y-1.5">
               <p>
-                <span className="font-semibold">Name:</span> {profile?.fullName || "Not set"}
+                <span className="font-bold">Name:</span> {profile?.fullName || "Not set"}
               </p>
               <p>
-                <span className="font-semibold">Email:</span> {profile?.email} (Verified)
+                <span className="font-bold">Email:</span> {profile?.email} (Verified)
               </p>
               <p>
-                <span className="font-semibold">Mobile:</span>{" "}
+                <span className="font-bold">Mobile:</span>{" "}
                 {profile?.mobileNumber || "Not set"}{" "}
                 <span className="text-xs text-muted-foreground">
                   ({profile?.mobileVerified ? "Verified" : "Unverified"})
                 </span>
               </p>
             </div>
-            <div className="pt-3 border-t border-border">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="font-semibold text-sm">Saved Addresses</h3>
+            <div className="pt-4 border-t border-border">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-bold text-sm">Saved Delivery Addresses</h3>
                 <Link
                   href="/customer/onboarding"
-                  className="text-xs font-semibold text-[#9B7A3B] underline"
+                  className="text-xs font-bold text-[#9B7A3B] dark:text-[#D4AF68] underline"
                 >
                   + Add New Address
                 </Link>
@@ -864,12 +883,13 @@ export default function CustomerPortalPage() {
                 <div
                   key={a.id}
                   onClick={() => setSelectedAddressId(a.id)}
-                  className={`cursor-pointer rounded-xl border p-3 text-xs mb-2 ${
+                  className={`cursor-pointer rounded-xl border p-3.5 text-xs mb-2 transition ${
                     selectedAddressId === a.id
-                      ? "border-[#D4AF68] bg-[#D4AF68]/10"
+                      ? "border-[#D4AF68] bg-[#D4AF68]/10 font-semibold"
                       : "border-border"
                   }`}
                 >
+                  <MapPin className="inline h-3.5 w-3.5 mr-1 text-[#701F30]" />
                   <span className="font-bold">{a.label}</span> — {a.houseFlatNo}, {a.street},{" "}
                   {a.locality}, {a.city} ({a.pinCode})
                 </div>
@@ -878,6 +898,23 @@ export default function CustomerPortalPage() {
           </div>
         )}
       </main>
+
+      {/* Sticky Mobile Cart Bar */}
+      {cartCount > 0 && !cartOpen && (
+        <div className="fixed bottom-16 left-3 right-3 z-30 sm:hidden">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="flex w-full items-center justify-between rounded-2xl bg-[#102D23] px-4 py-3 text-xs font-bold text-[#FFF1D8] shadow-xl border border-[#D4AF68]/40"
+          >
+            <span>
+              {cartCount} {cartCount === 1 ? "item" : "items"} •{" "}
+              {formatPaise(cart?.pricing.totalPayablePaise ?? 0)}
+            </span>
+            <span className="text-[#D4AF68]">View Basket →</span>
+          </button>
+        </div>
+      )}
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border bg-card py-2 sm:hidden">
@@ -894,7 +931,7 @@ export default function CustomerPortalPage() {
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold ${
+            className={`flex flex-col items-center gap-0.5 text-[10px] font-bold ${
               tab === key ? "text-[#102D23] dark:text-[#D4AF68]" : "text-muted-foreground"
             }`}
           >
@@ -902,147 +939,90 @@ export default function CustomerPortalPage() {
             <span>{label}</span>
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          className="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-[#701F30] dark:text-[#D4AF68]"
-        >
-          <ShoppingBag className="h-4 w-4" />
-          <span>Cart ({cart?.items.reduce((a, b) => a + b.quantity, 0) ?? 0})</span>
-        </button>
       </nav>
 
-      {/* Dish Customization Modal */}
-      {customizingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="font-editorial text-xl font-bold">{customizingItem.nameEn}</h3>
-                <p className="text-xs text-muted-foreground">{customizingItem.portionSize}</p>
-              </div>
-              <button type="button" onClick={() => setCustomizingItem(null)}>
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {customizingItem.customizationConfig.map((grp) => (
-              <div key={grp.id} className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  {grp.titleEn}
-                </p>
-                {grp.options.map((opt) => {
-                  const active = selectedCustoms.some(
-                    (c) => c.groupId === grp.id && c.optionId === opt.id
-                  );
-                  return (
-                    <label
-                      key={opt.id}
-                      className="flex items-center justify-between rounded-xl border border-border p-2.5 text-xs cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={active}
-                          onChange={() => {
-                            if (active) {
-                              setSelectedCustoms((prev) =>
-                                prev.filter(
-                                  (c) => !(c.groupId === grp.id && c.optionId === opt.id)
-                                )
-                              );
-                            } else {
-                              const next =
-                                grp.maxSelect === 1
-                                  ? selectedCustoms.filter((c) => c.groupId !== grp.id)
-                                  : [...selectedCustoms];
-                              next.push({
-                                groupId: grp.id,
-                                groupTitle: grp.titleEn,
-                                optionId: opt.id,
-                                optionLabel: opt.labelEn,
-                                priceDeltaPaise: opt.priceDeltaPaise,
-                              });
-                              setSelectedCustoms(next);
-                            }
-                          }}
-                        />
-                        {opt.labelEn}
-                      </span>
-                      <span>
-                        {opt.priceDeltaPaise > 0
-                          ? `+${formatPaise(opt.priceDeltaPaise)}`
-                          : "Included"}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            ))}
-
-            <input
-              value={dishNotes}
-              onChange={(e) => setDishNotes(e.target.value)}
-              placeholder="Special cooking instructions (optional)"
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs"
-            />
-
-            <button
-              type="button"
-              onClick={async () => {
-                await updateCartQty(customizingItem.id, 1, selectedCustoms, dishNotes);
-                setCustomizingItem(null);
-              }}
-              className="w-full rounded-xl bg-[#102D23] py-3 text-sm font-semibold text-[#D4AF68]"
-            >
-              Add to Cart
-            </button>
-          </div>
-        </div>
+      {/* Dish Detail & Customization Modal */}
+      {detailItem && (
+        <DishDetailModal
+          item={detailItem}
+          lang={lang}
+          onClose={() => setDetailItem(null)}
+          onAddToBasket={async (it, qty, customs, notes) => {
+            await updateCartQty(it.id, qty, customs, notes);
+          }}
+        />
       )}
 
-      {/* Cart & COD Checkout Drawer */}
+      {/* Cart & Minimal COD Checkout Drawer */}
       {cartOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/60">
-          <div className="flex h-full w-full max-w-md flex-col justify-between bg-card p-6 shadow-2xl overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
+          <motion.div
+            initial={{ x: 40, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            className="flex h-full w-full max-w-md flex-col justify-between bg-card p-6 shadow-2xl overflow-y-auto"
+          >
             <div>
               <div className="flex items-center justify-between border-b border-border pb-4">
-                <h2 className="font-editorial text-2xl font-bold">Your Cart</h2>
-                <button type="button" onClick={() => setCartOpen(false)}>
+                <h2 className="font-editorial text-2xl font-bold">Your Padanisa Basket</h2>
+                <button type="button" onClick={() => setCartOpen(false)} aria-label="Close basket">
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
               {cart && cart.items.length > 0 && (
-                <div className="mt-4 rounded-xl border border-[#D4AF68]/50 bg-[#D4AF68]/10 p-3 text-xs font-semibold text-[#102D23] dark:text-[#D4AF68]">
+                <div className="mt-4 rounded-2xl border border-[#D4AF68]/50 bg-[#D4AF68]/10 p-3.5 text-xs font-bold text-[#102D23] dark:text-[#D4AF68]">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{cart.pricing.freeDeliveryMessage}</span>
+                    <span>
+                      {cart.pricing.isFreeDeliveryUnlocked
+                        ? "Wonderful! Your delivery is on us."
+                        : cart.pricing.freeDeliveryMessage}
+                    </span>
                   </div>
                 </div>
               )}
 
               <div className="mt-4 space-y-3">
                 {!cart || cart.items.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
-                    Your cart is empty.
-                  </p>
+                  <div className="py-12 text-center space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      Your basket is waiting for something delicious.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCartOpen(false);
+                        setTab("menu");
+                      }}
+                      className="rounded-xl bg-[#102D23] px-5 py-2.5 text-xs font-bold text-[#D4AF68]"
+                    >
+                      Explore Our Menu
+                    </button>
+                  </div>
                 ) : (
                   cart.items.map((ci) => (
                     <div
                       key={ci.id}
-                      className="flex items-center justify-between rounded-xl border border-border p-3 text-xs"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3 text-xs"
                     >
-                      <div>
-                        <p className="font-semibold">{ci.menuItem.nameEn}</p>
+                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-muted">
+                        <Image
+                          src={ci.menuItem.imageUrl || "/food/bhojanam.jpg"}
+                          alt={ci.menuItem.nameEn}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold truncate">{ci.menuItem.nameEn}</p>
                         {ci.selectedCustomizations.length > 0 && (
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-[11px] text-muted-foreground truncate">
                             {ci.selectedCustomizations.map((c) => c.optionLabel).join(", ")}
                           </p>
                         )}
-                        <p className="mt-1 font-bold">{formatPaise(ci.lineTotalPaise)}</p>
+                        <p className="mt-0.5 font-bold">{formatPaise(ci.lineTotalPaise)}</p>
                       </div>
-                      <div className="flex items-center gap-2 rounded-lg bg-[#102D23] px-2 py-1 text-[#FFF1D8]">
+                      <div className="flex items-center gap-2 rounded-xl bg-[#102D23] px-2.5 py-1.5 text-[#FFF1D8]">
                         <button
                           type="button"
                           onClick={() =>
@@ -1055,7 +1035,7 @@ export default function CustomerPortalPage() {
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span>{ci.quantity}</span>
+                        <span className="font-bold">{ci.quantity}</span>
                         <button
                           type="button"
                           onClick={() =>
@@ -1090,7 +1070,7 @@ export default function CustomerPortalPage() {
                   <button
                     type="button"
                     onClick={loadAll}
-                    className="rounded-xl border border-border px-3 py-2 text-xs font-semibold"
+                    className="rounded-xl border border-border px-3 py-2 text-xs font-bold"
                   >
                     Apply
                   </button>
@@ -1099,17 +1079,17 @@ export default function CustomerPortalPage() {
                 <input
                   value={checkoutNotes}
                   onChange={(e) => setCheckoutNotes(e.target.value)}
-                  placeholder="Order instructions..."
+                  placeholder="Delivery or cooking instructions..."
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs"
                 />
 
-                <div className="space-y-1.5 text-xs">
+                <div className="rounded-2xl bg-muted/50 p-4 space-y-1.5 text-xs">
                   <div className="flex justify-between">
                     <span>Food Subtotal</span>
                     <span>{formatPaise(cart.pricing.subtotalPaise)}</span>
                   </div>
                   {cart.pricing.discountPaise > 0 && (
-                    <div className="flex justify-between text-emerald-600">
+                    <div className="flex justify-between text-emerald-700 dark:text-emerald-300 font-semibold">
                       <span>Discount</span>
                       <span>-{formatPaise(cart.pricing.discountPaise)}</span>
                     </div>
@@ -1127,13 +1107,13 @@ export default function CustomerPortalPage() {
                     </span>
                   </div>
                   <div className="flex justify-between border-t border-border pt-2 text-sm font-bold">
-                    <span>Total Payable (Cash on Delivery)</span>
+                    <span>Pay when your food arrives (COD)</span>
                     <span>{formatPaise(cart.pricing.totalPayablePaise)}</span>
                   </div>
                 </div>
 
                 {orderError && (
-                  <p className="rounded-lg bg-[#701F30]/10 p-2 text-xs text-[#701F30] dark:text-red-300">
+                  <p className="rounded-xl bg-[#701F30]/10 p-2.5 text-xs text-[#701F30] dark:text-red-300">
                     {orderError}
                   </p>
                 )}
@@ -1142,20 +1122,33 @@ export default function CustomerPortalPage() {
                   type="button"
                   disabled={placingOrder}
                   onClick={handleCheckout}
-                  className="w-full rounded-xl bg-[#102D23] py-3.5 text-sm font-semibold text-[#D4AF68] transition hover:bg-[#173D32] disabled:opacity-50"
+                  className="w-full rounded-xl bg-[#102D23] py-3.5 text-sm font-bold text-[#D4AF68] shadow transition hover:bg-[#173D32] disabled:opacity-50"
                 >
-                  {placingOrder ? "Placing Order..." : "Confirm Cash on Delivery Order"}
+                  {placingOrder ? "Sending your order to our kitchen…" : "Place My Order"}
                 </button>
               </div>
             )}
-          </div>
+          </motion.div>
         </div>
+      )}
+
+      {/* Order-Success Celebration */}
+      {celebrationOrder && (
+        <OrderCelebrationModal
+          order={celebrationOrder}
+          onTrackOrder={() => {
+            setTrackingOrder(celebrationOrder);
+            setCelebrationOrder(null);
+            setTab("orders");
+          }}
+          onContinueExploring={() => setCelebrationOrder(null)}
+        />
       )}
 
       {/* Printable Receipt Modal */}
       {receiptOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl text-xs space-y-3">
+          <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-xl text-xs space-y-3">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h3 className="font-editorial text-lg font-bold">PADANISA – Order Receipt</h3>
@@ -1189,7 +1182,7 @@ export default function CustomerPortalPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="w-full rounded-xl bg-[#102D23] py-2.5 text-xs font-semibold text-[#D4AF68]"
+              className="w-full rounded-xl bg-[#102D23] py-2.5 text-xs font-bold text-[#D4AF68]"
             >
               Print Receipt
             </button>
@@ -1197,23 +1190,23 @@ export default function CustomerPortalPage() {
         </div>
       )}
 
-      {/* Review Modal */}
+      {/* Verified Review Modal */}
       {reviewOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <form
             onSubmit={handleSubmitReview}
-            className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4"
+            className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-xl space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-editorial text-lg font-bold">
-                Review {reviewOrder.orderNumber}
+                How was your Padanisa experience?
               </h3>
               <button type="button" onClick={() => setReviewOrder(null)}>
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div>
-              <label className="text-xs font-semibold">Food Rating (1-5)</label>
+              <label className="text-xs font-bold">Food Quality &amp; Taste (1-5)</label>
               <input
                 type="number"
                 min={1}
@@ -1224,7 +1217,7 @@ export default function CustomerPortalPage() {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold">Delivery Rating (1-5)</label>
+              <label className="text-xs font-bold">Delivery Experience (1-5)</label>
               <input
                 type="number"
                 min={1}
@@ -1237,12 +1230,12 @@ export default function CustomerPortalPage() {
             <textarea
               value={reviewComment}
               onChange={(e) => setReviewComment(e.target.value)}
-              placeholder="Share your honest feedback..."
+              placeholder="Share your honest feedback with our kitchen..."
               className="w-full rounded-xl border border-border bg-background p-3 text-sm"
             />
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#102D23] py-2.5 text-sm font-semibold text-[#D4AF68]"
+              className="w-full rounded-xl bg-[#102D23] py-3 text-sm font-bold text-[#D4AF68]"
             >
               Submit Verified Review
             </button>

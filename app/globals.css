@@ -3,29 +3,32 @@
 :root {
   --padanisa-forest: #102D23;
   --padanisa-emerald: #173D32;
+  --padanisa-royal: #214E3A;
   --padanisa-gold: #D4AF68;
-  --padanisa-gold-dark: #9B7A3B;
+  --padanisa-champagne: #E8C98E;
   --padanisa-ivory: #FFF1D8;
+  --padanisa-cream: #FAF7F0;
   --padanisa-maroon: #701F30;
+  --padanisa-charcoal: #202520;
 
-  --background: #FCF9F3;
-  --foreground: #102D23;
+  --background: #FAF7F0;
+  --foreground: #202520;
   --card: #FFFFFF;
-  --card-foreground: #102D23;
-  --muted: #F3ECE0;
-  --muted-foreground: #4D635B;
-  --border: #E5DAC6;
+  --card-foreground: #202520;
+  --muted: #F2ECE1;
+  --muted-foreground: #55645D;
+  --border: #E7DEC9;
   --accent: #D4AF68;
   --accent-foreground: #102D23;
 }
 
 .dark {
-  --background: #0A1B15;
+  --background: #0B1B15;
   --foreground: #FFF1D8;
   --card: #102D23;
   --card-foreground: #FFF1D8;
   --muted: #173D32;
-  --muted-foreground: #C2D1C9;
+  --muted-foreground: #C8D6CE;
   --border: #234E40;
   --accent: #D4AF68;
   --accent-foreground: #102D23;
@@ -43,9 +46,13 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-forest: #102D23;
   --color-emerald: #173D32;
+  --color-royal: #214E3A;
   --color-gold: #D4AF68;
+  --color-champagne: #E8C98E;
   --color-ivory: #FFF1D8;
+  --color-cream: #FAF7F0;
   --color-maroon: #701F30;
+  --color-charcoal: #202520;
   --font-serif: var(--font-playfair), Georgia, serif;
   --font-sans: var(--font-manrope), var(--font-telugu), system-ui, sans-serif;
   --font-telugu: var(--font-telugu), sans-serif;
@@ -60,6 +67,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 .font-editorial {
@@ -68,6 +76,18 @@ body {
 
 .font-telugu {
   font-family: var(--font-telugu), var(--font-sans);
+}
+
+/* Subtle Telugu-inspired geometric border accent */
+.padanisa-kolam-pattern {
+  background-image: radial-gradient(rgba(212, 175, 104, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Accessible focus ring */
+*:focus-visible {
+  outline: 2px solid #D4AF68;
+  outline-offset: 2px;
 }
 
 /* Custom subtle gold scrollbar */

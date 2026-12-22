@@ -123,9 +123,13 @@ export default function RiderPortalPage() {
               <Truck className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="font-editorial text-xl font-bold">{rider?.fullName || "Rider"}</h1>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#9B7A3B] dark:text-[#D4AF68]">
+                Padanisa Rider
+              </span>
+              <h1 className="font-editorial text-2xl font-bold">{rider?.fullName || "Rider"}</h1>
               <p className="text-xs text-muted-foreground">
-                Approval: {rider?.approvalStatus} • Status: {rider?.isOnline ? "ONLINE" : "OFFLINE"}
+                Delivering happiness, one meal at a time • {rider?.approvalStatus} •{" "}
+                {rider?.isOnline ? "ONLINE" : "OFFLINE"}
               </p>
             </div>
           </div>
