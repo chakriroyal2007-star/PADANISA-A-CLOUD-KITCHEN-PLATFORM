@@ -154,6 +154,25 @@ const SPICE_CUSTOMIZATION = [
   },
 ];
 
+function resolveDishImage(id: string, categoryId: string, subcategory?: string): string {
+  if (categoryId === "cat-balamu") return "/food/protein-bowl.jpg";
+  if (categoryId === "cat-phalam") return "/food/fruit-bowl.jpg";
+  if (categoryId === "cat-ojas") return "/food/salad-bowl.jpg";
+  if (categoryId === "cat-madhuram") return "/food/telugu-sweets.jpg";
+  if (id.includes("idli")) return "/food/idli.jpg";
+  if (id.includes("dosa") || id.includes("uttapam")) return "/food/dosa.jpg";
+  if (id.includes("bajji") || id.includes("bonda") || id.includes("vada") || id.includes("uggani")) {
+    return "/food/snacks-bajji.jpg";
+  }
+  if (id.includes("juice") || id.includes("milkshake")) return "/food/fruit-bowl.jpg";
+  if (subcategory === "Starters") return "/food/chicken-starters.jpg";
+  if (id.includes("biryani") || id.includes("pulao") || id.includes("fried-rice") || id.includes("egg-rice")) {
+    return "/food/chicken-biryani.jpg";
+  }
+  if (categoryId === "cat-vindu") return "/food/bhojanam.jpg";
+  return "/food/dosa.jpg";
+}
+
 function item(
   id: string,
   categoryId: string,
@@ -175,7 +194,7 @@ function item(
     descriptionEn,
     descriptionTe: `${nameTe} — తాజాగా వండిన తెలుగు వంటకం.`,
     subcategory: opts?.subcategory,
-    imageUrl: opts?.imageUrl ?? "/branding/padanisa-hero-logo.jpg",
+    imageUrl: opts?.imageUrl ?? resolveDishImage(id, categoryId, opts?.subcategory),
     pricePaise,
     packagingCostPaise: opts?.packagingCostPaise ?? 1000,
     recipeCostPaise: Math.round(pricePaise * 0.42),
