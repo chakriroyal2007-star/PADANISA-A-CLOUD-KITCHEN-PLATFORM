@@ -40,7 +40,7 @@ function AuthFormInner() {
 
   const [step, setStep] = useState<"email" | "otp" | "success">("email");
   const [email, setEmail] = useState("");
-  const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", "", "", ""]);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,22 +131,22 @@ function AuthFormInner() {
       return;
     }
     if (clean.length > 1) {
-      // Paste support
-      const chars = clean.slice(0, 6).split("");
-      const next = ["", "", "", "", "", ""];
+      // Paste support (6 to 8 digits)
+      const chars = clean.slice(0, 8).split("");
+      const next = ["", "", "", "", "", "", "", ""];
       chars.forEach((c, i) => {
         next[i] = c;
       });
       setOtpDigits(next);
-      const focusIdx = Math.min(5, chars.length);
+      const focusIdx = Math.min(7, chars.length);
       inputRefs.current[focusIdx]?.focus();
-      if (chars.length === 6) verifyCode(next.join(""));
+      if (chars.length === 8) verifyCode(next.join(""));
       return;
     }
     const next = [...otpDigits];
     next[idx] = clean;
     setOtpDigits(next);
-    if (idx < 5) {
+    if (idx < 7) {
       inputRefs.current[idx + 1]?.focus();
     }
     if (next.every((d) => d.length === 1)) {
@@ -223,14 +223,14 @@ function AuthFormInner() {
               <h1 className="mt-3 font-editorial text-3xl font-bold text-card-foreground">
                 {step === "email"
                   ? "Welcome back to good food."
-                  : "Enter your 6-digit code"}
+                  : "Enter your verification code"}
               </h1>
               <p className="mt-1.5 text-sm text-muted-foreground">
                 {step === "email"
                   ? role === "customer"
                     ? "Sign in effortlessly with your Gmail address — no passwords to remember."
                     : "Enter your administrator-provisioned partner email to receive a one-time code."
-                  : `We sent a 6-digit verification code to ${email}.`}
+                  : `We sent a verification code to ${email}.`}
               </p>
 
               {devPartnerEmail && step === "email" && (
@@ -306,7 +306,7 @@ function AuthFormInner() {
               </form>
             ) : (
               <div className="space-y-5">
-                <div className="flex justify-between gap-2" aria-label="6-digit OTP input">
+                <div className="grid grid-cols-8 gap-1.5 sm:gap-2" aria-label="Verification OTP input">
                   {otpDigits.map((digit, idx) => (
                     <input
                       key={idx}
@@ -315,19 +315,19 @@ function AuthFormInner() {
                       }}
                       type="text"
                       inputMode="numeric"
-                      maxLength={6}
+                      maxLength={8}
                       aria-label={`OTP digit ${idx + 1}`}
                       value={digit}
                       onChange={(e) => handleDigitChange(idx, e.target.value)}
                       onKeyDown={(e) => handleKeyDown(idx, e)}
-                      className="h-12 w-11 sm:h-14 sm:w-14 rounded-xl border-2 border-border bg-background text-center text-xl font-bold text-foreground transition focus:border-[#D4AF68] focus:outline-none"
+                      className="h-12 w-full rounded-xl border-2 border-border bg-background text-center text-lg sm:text-xl font-bold text-foreground transition focus:border-[#D4AF68] focus:outline-none"
                     />
                   ))}
                 </div>
 
                 <button
                   type="button"
-                  disabled={loading || otpDigits.some((d) => !d)}
+                  disabled={loading || otpDigits.join("").length < 6}
                   onClick={() => verifyCode(otpDigits.join(""))}
                   className="w-full rounded-xl bg-[#102D23] py-3.5 text-sm font-bold text-[#D4AF68] shadow transition hover:bg-[#173D32] disabled:opacity-50"
                 >
@@ -339,7 +339,7 @@ function AuthFormInner() {
                     type="button"
                     onClick={() => {
                       setStep("email");
-                      setOtpDigits(["", "", "", "", "", ""]);
+                      setOtpDigits(["", "", "", "", "", "", "", ""]);
                     }}
                     className="hover:underline"
                   >

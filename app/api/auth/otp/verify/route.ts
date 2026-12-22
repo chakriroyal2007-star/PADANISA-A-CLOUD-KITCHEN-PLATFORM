@@ -10,7 +10,7 @@ import type { AppRole, Profile } from "@/types/domain";
 
 const VerifySchema = z.object({
   email: z.string().email(),
-  otp: z.string().regex(/^\d{6}$/, "OTP must be 6 digits."),
+  otp: z.string().regex(/^\d{6,8}$/, "OTP must be 6 to 8 digits."),
   role: z.enum(["customer", "kitchen", "rider", "admin"]).default("customer"),
 });
 
